@@ -39,6 +39,7 @@ export default function Index() {
           <Text style={T.strong}>FogAhead</Text>
           <Text style={T.title} accessibilityRole="header">Know where the fog is before you reach it.</Text>
           <Text style={T.body}>See the fog expected on each part of your route when you get there, and when to leave to meet less of it.</Text>
+          <Button quiet label="Saved commutes" onPress={() => router.push('/commutes')} />
         </View>
         <View style={styles.form}>
           <View>

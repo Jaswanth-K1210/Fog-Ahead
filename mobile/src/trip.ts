@@ -1,4 +1,4 @@
-import type { Band, CheckRequest, Mode, Option, Point } from '@fogahead/shared';
+import { ApiError, type Band, type CheckRequest, type Day, type Mode, type Option, type Point } from '@fogahead/shared';
 
 /** The trip screen's URL: /trip?from=..&to=..&mode=car&replay=2025-12-30 */
 export type TripParams = { from: string; to: string; mode: Mode; replay?: string };
@@ -76,3 +76,17 @@ export const fogText = (o: Pick<Option, 'fog_km' | 'unknown_km'>) => {
 
 /** Yesterday in IST as YYYY-MM-DD, the last day that can be replayed. */
 export const yesterday = (now = Date.now()) => new Date(now + (5.5 - 24) * 3_600_000).toISOString().slice(0, 10);
+
+/** What to tell the user about a failed call. */
+export const errorText = (e: unknown, fallback = 'The answer could not be read. Try again.') =>
+  e instanceof ApiError ? e.message : fallback;
+
+export const DAYS: { value: Day; label: string; short: string }[] = [
+  { value: 'mon', label: 'Monday', short: 'Mon' }, { value: 'tue', label: 'Tuesday', short: 'Tue' },
+  { value: 'wed', label: 'Wednesday', short: 'Wed' }, { value: 'thu', label: 'Thursday', short: 'Thu' },
+  { value: 'fri', label: 'Friday', short: 'Fri' }, { value: 'sat', label: 'Saturday', short: 'Sat' },
+  { value: 'sun', label: 'Sunday', short: 'Sun' },
+];
+
+export const daysText = (days: Day[]) =>
+  days.length === DAYS.length ? 'Every day' : DAYS.filter((d) => days.includes(d.value)).map((d) => d.short).join(', ');

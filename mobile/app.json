@@ -7,7 +7,7 @@
     "scheme": "fogahead",
     "userInterfaceStyle": "light",
     "web": { "output": "single" },
-    "plugins": ["expo-router", "@react-native-community/datetimepicker"],
+    "plugins": ["expo-router", "@react-native-community/datetimepicker", ["expo-secure-store", { "faceIDPermission": false }]],
     "extra": { "apiUrl": "" }
   }
 }

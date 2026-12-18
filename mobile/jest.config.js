@@ -1,5 +1,8 @@
 const preset = require('jest-expo/jest-preset');
 
+// Reminder times depend on the phone's time zone, so the tests fix one.
+process.env.TZ = 'Asia/Kolkata';
+
 const transform = { ...preset.transform };
 transform['\\.m?[jt]sx?$'] = transform['\\.[jt]sx?$'];
 delete transform['\\.[jt]sx?$'];

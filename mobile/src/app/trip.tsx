@@ -1,4 +1,4 @@
-import { ApiError, formatDate, formatTime, type CheckResult } from '@fogahead/shared';
+import { formatDate, formatTime, type CheckResult } from '@fogahead/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -6,9 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { check } from '../api';
 import { Button } from '../components/Button';
 import { DepartureSlider } from '../components/DepartureSlider';
+import { Explain } from '../components/Explain';
 import { RouteStrip } from '../components/RouteStrip';
 import { C, T } from '../theme';
-import { coldest, duration, fogText, sameTime, toRequest } from '../trip';
+import { coldest, duration, errorText, fogText, sameTime, toRequest } from '../trip';
 
 export default function Trip() {
   const { from, to, mode, replay } = useLocalSearchParams();
@@ -24,13 +25,17 @@ export default function Trip() {
     setError(null);
     check(request).then(
       (r) => current && setResult(r),
-      (e) => current && setError(e instanceof ApiError ? e.message : 'The answer could not be read. Try again.'),
+      (e) => current && setError(errorText(e)),
     );
     return () => { current = false; };
   }, [request, attempt]);
 
   const edit = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  if (result) return <Result key={`${attempt}`} result={result} />;
+  if (result && request)
+    return (
+      <Result key={`${attempt}`} result={result}
+        onSave={() => router.push({ pathname: '/save', params: { from: request.from, to: request.to, mode: request.mode } })} />
+    );
   if (request && !error)
     return (
       <View style={styles.middle} accessibilityLiveRegion="polite">
@@ -48,7 +53,7 @@ export default function Trip() {
   );
 }
 
-function Result({ result: r }: { result: CheckResult }) {
+function Result({ result: r, onSave }: { result: CheckResult; onSave: () => void }) {
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(0);
   const option = r.options[index]!;
@@ -72,6 +77,8 @@ function Result({ result: r }: { result: CheckResult }) {
           <RouteStrip points={option.points} />
         </View>
         {r.mode === 'two_wheeler' && <Cold points={option.points} />}
+        <Explain result={r} />
+        <Button quiet label="Save this commute" onPress={onSave} />
         <View>
           <Text style={T.small}>Forecast: {r.forecast.source}. {made
             ? `Fetched ${formatDate(made)} at ${formatTime(made)}.`

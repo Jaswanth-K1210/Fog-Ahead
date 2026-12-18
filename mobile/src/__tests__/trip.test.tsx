@@ -2,24 +2,30 @@ import type { CheckResult } from '@fogahead/shared';
 import { replayFixture } from '@fogahead/shared/replay';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { check } from '../api';
+import { check, explain } from '../api';
 import Trip from '../app/trip';
 import { coldest, duration, EXAMPLE, fogText, placeError, stretches, toRequest, yesterday } from '../trip';
 
 const METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 const renderTrip = () => render(<SafeAreaProvider initialMetrics={METRICS}><Trip /></SafeAreaProvider>);
 
+const mockPush = jest.fn();
 let mockParams: Record<string, unknown>;
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: {} }));
-jest.mock('../api', () => ({ check: jest.fn() }));
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { push: (...args: unknown[]) => mockPush(...args) } }));
+jest.mock('../api', () => ({ check: jest.fn(), explain: jest.fn() }));
 const mockCheck = jest.mocked(check);
+const mockExplain = jest.mocked(explain);
 const open = async (result: CheckResult, params: Record<string, unknown> = EXAMPLE) => {
   mockParams = params;
   mockCheck.mockResolvedValue(result);
   await renderTrip();
   await screen.findByText(/^Leaving at/);
 };
-beforeEach(() => mockCheck.mockReset());
+beforeEach(() => {
+  mockCheck.mockReset();
+  mockPush.mockReset();
+  mockExplain.mockReset().mockImplementation(async (_, language) => ({ text: `text ${language}`, language, source: 'template' }));
+});
 
 test('the replay shows its label, the best time and what it costs', async () => {
   await open(replayFixture);
@@ -63,6 +69,36 @@ test('a broken link asks for the trip again and calls nothing', async () => {
   await renderTrip();
   expect(screen.getByText('The trip is not complete. Enter it again.')).toBeTruthy();
   expect(mockCheck).not.toHaveBeenCalled();
+});
+
+test('the explanation switches between English and Hindi and says who wrote it', async () => {
+  mockExplain.mockImplementation(async (_, language) => (language === 'en'
+    ? { text: 'Fog is expected all the way.', language, source: 'bedrock' }
+    : { text: 'पूरे रास्ते कोहरा रहेगा।', language, source: 'template' }));
+  await open(replayFixture);
+  expect(await screen.findByText('Fog is expected all the way.')).toBeTruthy();
+  expect(screen.getByText('Written by AI, from the check for leaving at 06:00.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: 'हिन्दी' }));
+  expect(await screen.findByText('पूरे रास्ते कोहरा रहेगा।')).toBeTruthy();
+  expect(screen.getByText('Standard text, from the check for leaving at 06:00.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
+  expect(screen.getByText('Fog is expected all the way.')).toBeTruthy();
+  expect(mockExplain.mock.calls.map(([, language]) => language)).toEqual(['en', 'hi']); // no call twice
+});
+
+test('a failed explanation leaves the answer on screen and can be tried again', async () => {
+  mockExplain.mockRejectedValueOnce(new Error('x'));
+  await open(replayFixture);
+  expect(await screen.findByText(/^No explanation\./)).toBeTruthy();
+  expect(screen.getByText('Leave at 10:00')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Try the explanation again' }));
+  expect(await screen.findByText('text en')).toBeTruthy();
+});
+
+test('a checked trip can be saved as a commute', async () => {
+  await open(replayFixture);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save this commute' }));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/save', params: { from: 'Greater Noida', to: 'Agra', mode: 'car' } });
 });
 
 test('trip rules', () => {
