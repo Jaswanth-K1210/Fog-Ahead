@@ -1,0 +1,11 @@
+.aws-sam/
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+.env*
+samconfig.toml
+.tmp/
+playwright-report/
+test-results/
