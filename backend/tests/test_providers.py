@@ -1,6 +1,7 @@
 import http.client
 import json
 import urllib.error
+from urllib.parse import parse_qs, urlsplit
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -483,3 +484,18 @@ def test_recorded_live_response_has_every_value_for_the_next_day():
     assert (fc.made_at, fc.replay) == (rec["made_at"], False)
     res = check(pts, fc.hourly, "car", made + timedelta(days=1), window_hours=6)
     assert all(o["unknown_km"] == 0 for o in res["options"])
+
+
+def test_a_very_long_route_is_split_into_requests_the_weather_service_accepts():
+    sizes = []
+
+    def get(url, timeout):
+        n = len(parse_qs(urlsplit(url).query)["latitude"][0].split(","))
+        sizes.append(n)
+        assert len(url) < 8000
+        return json.dumps([{"hourly": {"time": ["2026-12-19T00:00"], "visibility": [sum(sizes[:-1]) + i]}} for i in range(n)]).encode()
+
+    points = [{"lat": 10 + i / 100, "lon": 77.0} for i in range(740)]
+    got = OpenMeteoLive(http_get=get).forecast(points)
+    assert sizes == [300, 300, 140]
+    assert [next(iter(h.values()))["visibility_m"] for h in got.hourly] == list(range(740))

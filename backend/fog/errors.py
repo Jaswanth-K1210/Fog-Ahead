@@ -28,3 +28,23 @@ class RouteNotFoundError(FogAheadError):
 class UpstreamError(FogAheadError):
     status = 502
     code = "upstream"
+
+
+class KeyRequiredError(FogAheadError):
+    status = 401
+    code = "key_required"
+
+
+class ForbiddenError(FogAheadError):
+    status = 403
+    code = "forbidden"
+
+
+class NotFoundError(FogAheadError):
+    status = 404
+    code = "not_found"
+
+
+class TooLargeError(FogAheadError):
+    status = 413
+    code = "too_large"

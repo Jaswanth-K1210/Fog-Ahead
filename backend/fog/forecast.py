@@ -21,6 +21,8 @@ LIVE_URL = "https://api.open-meteo.com/v1/forecast"
 REPLAY_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 TIMEOUT_SECONDS = 10.0
 CACHE_TTL_SECONDS = 30 * 60
+FORECAST_DAYS = 3  # today and the next two
+MAX_POINTS = 300  # per request: 300 points were answered and 500 got "414 URI too large" (19 December 2026)
 DEFAULT_REPLAY_PATH = Path(__file__).resolve().parents[2] / "data" / "replay-2025-12-30.json"
 
 HourlyMap = dict[datetime, dict[str, float | None]]
@@ -217,11 +219,13 @@ class _OpenMeteoBase:
         raise NotImplementedError
 
     def _fetch_batch(self, points: Sequence[Mapping[str, Any]], replay_date: date | None) -> tuple[list[HourlyMap], str]:
-        params = self._query_params(points, replay_date)
-        query = urllib.parse.urlencode(params)
+        hourly: list[HourlyMap] = []
         try:
-            raw = self.http_get(f"{self.url}?{query}", self.timeout)
-            hourly = parse_open_meteo_payload(json.loads(raw), expected_count=len(points))
+            for start in range(0, len(points), MAX_POINTS):
+                part = points[start : start + MAX_POINTS]
+                query = urllib.parse.urlencode(self._query_params(part, replay_date))
+                raw = self.http_get(f"{self.url}?{query}", self.timeout)
+                hourly += parse_open_meteo_payload(json.loads(raw), expected_count=len(part))
         # OSError covers URLError and timeouts; ValueError covers bad JSON and bad timestamps
         except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError) as exc:
             raise UpstreamError("Weather service failed or timed out. Please try again.") from exc
@@ -271,7 +275,7 @@ class OpenMeteoLive(_OpenMeteoBase):
     url = LIVE_URL
     replay = False
 
-    def __init__(self, *, forecast_days: int = 3, **kwargs: Any):
+    def __init__(self, *, forecast_days: int = FORECAST_DAYS, **kwargs: Any):
         super().__init__(**kwargs)
         self.forecast_days = forecast_days
 

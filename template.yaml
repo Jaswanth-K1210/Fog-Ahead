@@ -7,8 +7,55 @@ Parameters:
     Type: String
     Default: http://localhost:5173
     Description: The one website origin that may call the API from a browser.
+  TelegramBot:
+    Type: String
+    Default: ""
+    Description: User name of the Telegram bot, without the @. Empty means that no bot is configured.
+  TelegramSecretParam:
+    Type: String
+    Default: /fogahead/telegram-secret
+    AllowedPattern: ^/.+
+    Description: Name of the SSM SecureString with the webhook secret. Made by hand, never in this template.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    CodeUri: backend/
+    MemorySize: 256
+    LoggingConfig:
+      LogGroup: !Ref Logs
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref Table
+        TELEGRAM_BOT: !Ref TelegramBot
+        TELEGRAM_SECRET_PARAM: !Ref TelegramSecretParam
 
 Resources:
+  # scripts/local.py creates its table from this definition too.
+  Table:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+        - {AttributeName: sk, AttributeType: S}
+        - {AttributeName: leave_time, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+        - {AttributeName: sk, KeyType: RANGE}
+      GlobalSecondaryIndexes:
+        - IndexName: by_leave_time
+          KeySchema:
+            - {AttributeName: leave_time, KeyType: HASH}
+          Projection: {ProjectionType: ALL}
+      TimeToLiveSpecification: {AttributeName: ttl, Enabled: true}
+
+  Logs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
   Api:
     Type: AWS::Serverless::HttpApi
     Properties:
@@ -23,16 +70,64 @@ Resources:
   ApiFunction:
     Type: AWS::Serverless::Function
     Properties:
-      Runtime: python3.12
-      Architectures: [arm64]
-      CodeUri: backend/
       Handler: handlers.api
-      MemorySize: 256
       Timeout: 25
+      Policies:
+        - &data
+          Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:BatchGetItem
+                - dynamodb:BatchWriteItem
+                - dynamodb:DeleteItem
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:Query
+                - dynamodb:UpdateItem
+              Resource: [!GetAtt Table.Arn, !Sub "${Table.Arn}/index/*"]
+            - Effect: Allow
+              Action: geo-places:Geocode
+              Resource: !Sub arn:${AWS::Partition}:geo-places:${AWS::Region}::provider/default
+            - Effect: Allow
+              Action: geo-routes:CalculateRoutes
+              Resource: !Sub arn:${AWS::Partition}:geo-routes:${AWS::Region}::provider/default
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TelegramSecretParam}
       Events:
         Health:
           Type: HttpApi
           Properties: {ApiId: !Ref Api, Method: GET, Path: /health}
+        Check:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: /check}
+        SaveCommute:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: /commutes}
+        ListCommutes:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: GET, Path: /commutes}
+        DeleteCommute:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: DELETE, Path: "/commutes/{id}"}
+        Explain:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: /explain}
+        Telegram:
+          Type: HttpApi
+          Properties: {ApiId: !Ref Api, Method: POST, Path: /telegram}
+
+  AlertsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: handlers.alerts
+      Timeout: 120
+      Policies: [*data]
+      Events:
+        Every5Minutes:
+          Type: ScheduleV2
+          Properties: {ScheduleExpression: rate(5 minutes)}
 
 Outputs:
   ApiUrl:
