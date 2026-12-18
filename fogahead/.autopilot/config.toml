@@ -1,0 +1,11 @@
+[policy]
+rules = ["Follow plan/RULES.md."]
+protected = ["plan/fogahead-plan.md", "plan/RULES.md", "plan/autopilot-plan.json", ".autopilot/config.toml", ".claude/settings.json", "tools/push.py", "tools/gchat_notify.py"]
+env_remove = ["AWS_*"]
+
+# Sessions and checks never see real AWS credentials in this job.
+[policy.env]
+AWS_SHARED_CREDENTIALS_FILE = "C:\\fogahead-no-aws\\credentials"
+AWS_CONFIG_FILE = "C:\\fogahead-no-aws\\config"
+AWS_EC2_METADATA_DISABLED = "true"
+AWS_DEFAULT_REGION = "us-east-1"

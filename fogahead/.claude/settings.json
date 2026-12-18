@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(aws *)",
+      "PowerShell(aws *)",
+      "Bash(sam deploy *)",
+      "PowerShell(sam deploy *)",
+      "Bash(git push --force *)",
+      "PowerShell(git push --force *)",
+      "Bash(git push -f *)",
+      "PowerShell(git push -f *)"
+    ]
+  }
+}

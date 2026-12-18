@@ -1,0 +1,156 @@
+{
+ "title": "FogAhead: website and iOS and Android app, built locally",
+ "goal": "Build features 1 to 11 of plan/fogahead-plan.md: a Python backend written for AWS Lambda, a website, and one Expo app for iOS and Android. Everything runs and is tested on this laptop against a fake AWS. No camera feature, no smog, no deploy. plan/fogahead-plan.md and plan/RULES.md are the spec.",
+ "acceptance": "scripts/check.py all passes; the replay of 30 Dec 2025 shows fog when leaving at 06:00 and 09:00 and none at 10:00 on the website and the app; plan/progress/ has the real output of every task and the AWS PENDING list.",
+ "agent": "claude",
+ "fallback": [
+  {
+   "agent": "agy"
+  }
+ ],
+ "on_limit": "reassign",
+ "rules": [
+  {
+   "file": "plan/RULES.md"
+  }
+ ],
+ "phase_rules": {
+  "review": [
+   "Reject work without tests, and any number in docs or UI that no command in this repo produced."
+  ]
+ },
+ "limits": {
+  "max_sessions": 70,
+  "max_hours": 18,
+  "session_minutes": 75,
+  "max_attempts": 3,
+  "max_review_rounds": 3,
+  "max_no_progress": 6,
+  "verify_minutes": 30,
+  "max_parallel": 3
+ },
+ "verify": "py -3.12 scripts/check.py all",
+ "tasks": [
+  {
+   "id": "T1",
+   "title": "Monorepo skeleton, API contract and shared package",
+   "details": "Read plan/fogahead-plan.md and plan/RULES.md first. Create: root package.json with npm workspaces [packages/*, web, mobile] and a package-lock.json; packages/shared (TypeScript, name @fogahead/shared, script typecheck) with the API types, fog bands (label, colour AND an icon name per band), IST time and km formatters, and a fetch API client that takes a base URL; CONTRACT.md describing every endpoint: POST /check {from,to,mode: car|two_wheeler, depart ISO or replay_date} returning route {name, km, approximate, source}, points [{km, eta, visibility_m or null, band, temp_c, wind_kmh, feels_like_c}], fog_km, best_leave {depart, fog_km, arrive}, options [{depart, fog_km, arrive}], forecast {source, made_at, replay}; GET /health; POST, GET, DELETE /commutes; POST /explain {check result, language en|hi}; POST /telegram. Put a fixture for the 30 Dec 2025 replay in packages/shared/fixtures, computed by prototype/ahead.py, not typed by hand. backend/ (Python 3.12) with requirements-dev.txt (boto3, moto[server], pytest, hypothesis), a pytest config, and the prototype tests moved into backend/tests. web/: Vite + React + TypeScript app with build and test scripts. mobile/: Expo app (latest SDK, TypeScript, Expo Router) with a typecheck script; check the Expo monorepo docs, Expo configures Metro for workspaces itself. template.yaml skeleton with GET /health.",
+   "acceptance": "scripts/check.py backend shared web mobile passes on the skeleton. CONTRACT.md covers every endpoint with request, response and errors. Web and mobile import @fogahead/shared.",
+   "verify": "py -3.12 scripts/check.py backend shared web mobile"
+  },
+  {
+   "id": "T2",
+   "lane": "api",
+   "depends_on": [
+    "T1"
+   ],
+   "title": "Rules engine (features 2 to 5, 8, 9)",
+   "details": "backend/fog/: pure functions, no network. Follow the Rules section of plan/fogahead-plan.md exactly: points every 5 km with arrival times, value for the arrival hour, the five fog bands, fog distance (a stretch counts if either end is under 200 m), best leave time every 30 minutes for 3 hours with the earliest on a tie and its cost, wind chill for two-wheelers only at 10 C or below and air movement of at least 4.8 km/h. Missing data is 'no forecast', never clear. Keep repair-free, deterministic output.",
+   "acceptance": "Unit tests plus hypothesis tests for the rules. Running the engine on data/replay-2025-12-30.json gives dense fog at every checkpoint when leaving at 06:00 and 09:00, none at 10:00, best leave 10:00, and 7.6 C at 4.6 km/h wind and 40 km/h riding feels like about 2.5 C.",
+   "verify": "py -3.12 scripts/check.py backend"
+  },
+  {
+   "id": "T3",
+   "lane": "api",
+   "depends_on": [
+    "T2"
+   ],
+   "title": "Route and forecast providers, replay (features 1, 7)",
+   "details": "Small interfaces. RouteProvider: AmazonLocationRoutes using Routes V2 CalculateRoutes with travel modes Car and Scooter (scooter also covers motorcycles), written and unit tested with a stub client only; SavedRoutes reading data/routes/*.json for local runs. Save a Greater Noida to Agra route there: if a public routing service is reachable, store its geometry with source and licence; otherwise use the five checkpoints in data/replay-2025-12-30.json and set approximate true. ForecastProvider: OpenMeteoLive (forecast API), OpenMeteoReplay (historical forecast API) and FileForecast for tests; one batched request for all points, 10 s timeout, 30 minute cache in DynamoDB with TTL. Every answer carries source and made_at.",
+   "acceptance": "Tests with stubs and recorded responses. One live call to Open-Meteo for today and one replay call for 2025-12-30 succeed when the network allows; their output is written to plan/progress/T3.md.",
+   "verify": "py -3.12 scripts/check.py backend"
+  },
+  {
+   "id": "T4",
+   "lane": "api",
+   "depends_on": [
+    "T3"
+   ],
+   "title": "API handlers, local runner and SAM template",
+   "details": "Lambda handlers for every endpoint in CONTRACT.md, input validation, JSON logs without personal data, throttling and CORS in template.yaml. scripts/local.py: one command on Windows without Docker. It starts moto[server] on 127.0.0.1, creates the table, sets AWS_ENDPOINT_URL and dummy credentials before boto3 loads, and serves the same handlers over HTTP on port 8787 with no 'if local' branch inside a handler. It also runs the alert job every minute.",
+   "acceptance": "POST /check over local HTTP returns the replay answer from T2. sam validate --lint passes.",
+   "verify": "py -3.12 scripts/check.py backend sam"
+  },
+  {
+   "id": "T5",
+   "lane": "api",
+   "depends_on": [
+    "T4"
+   ],
+   "title": "Saved commutes, morning alert, Telegram, Bedrock explanation (features 10, 11)",
+   "details": "Commutes: from, to, mode, usual leave time, days, language, Telegram chat id, stored in DynamoDB. Alert job on an EventBridge Scheduler rate of 5 minutes: commutes leaving in 40 to 50 minutes are checked; if fog distance is above 0 a Telegram message goes out once per commute per day (conditional write). Telegram webhook: secret token header check, /start <code> links a chat, duplicate updates ignored. Token from SSM Parameter Store, never logged. Explanation: Bedrock Converse with model us.amazon.nova-2-lite-v1:0, at most two sentences in English or Hindi, using only facts in the check result; if Bedrock fails, a template sentence. Bedrock never changes a number or a decision. Locally: fake Telegram and fake Bedrock that print to the log.",
+   "acceptance": "Tests: an alert goes out once, nothing for a clear route, bad Telegram secret refused, duplicate update ignored, Bedrock failure gives the template text, and the explanation never contains a number that is not in the result.",
+   "verify": "py -3.12 scripts/check.py backend sam"
+  },
+  {
+   "id": "T6",
+   "lane": "web",
+   "depends_on": [
+    "T1"
+   ],
+   "title": "Website: landing page and trip tool (features 1 to 9)",
+   "details": "React + Vite + TypeScript in web/. Works first against the fixture, then against VITE_API_URL. One page that a stranger understands in ten seconds: a short landing section that states the problem in one sentence, then the tool. Tool: from and to inputs, car or two-wheeler switch, departure slider in 30 minute steps, a route strip coloured by fog band with km and times, the best leave time with its cost, a replay date picker labelled 'Replay of an archived forecast', feels-like cold for two-wheelers, and the forecast source and time always visible. Design: calm and readable, one typeface with Devanagari support, no gradients, no card grid, no emoji, status shown by icon and word as well as colour, keyboard use, reduced motion, works at 375 px. Never the word safe. Only the api lane edits packages/shared; if something is missing there, add a task with --lane api.",
+   "acceptance": "Playwright test: load the replay, move the slider from 06:00 to 10:00 and the strip goes from fog to clear. Build passes.",
+   "verify": "py -3.12 scripts/check.py web"
+  },
+  {
+   "id": "T7",
+   "lane": "web",
+   "depends_on": [
+    "T6"
+   ],
+   "title": "Website: saved commutes, Telegram link, explanation (features 10, 11)",
+   "details": "A page to save a commute and see saved ones, a 'Connect Telegram' step that shows the /start code, and the AI explanation under each result with an English or Hindi switch. Loading, slow and error states for each call.",
+   "acceptance": "Playwright test saves a commute and shows it, and shows the explanation text or its fallback.",
+   "verify": "py -3.12 scripts/check.py web"
+  },
+  {
+   "id": "T8",
+   "lane": "mobile",
+   "depends_on": [
+    "T1"
+   ],
+   "title": "iOS and Android app: trip check (features 1 to 9)",
+   "details": "Expo app in mobile/ with Expo Router, using @fogahead/shared and react-native-svg for the route strip. Same tool as the website, laid out for one hand: from and to, car or two-wheeler, departure slider, strip, best time, replay, feels-like cold, source and time. API base URL from app config. It must run in Expo Go on iPhone and Android with no native modules outside the Expo SDK. Only the api lane edits packages/shared.",
+   "acceptance": "Typecheck and an Android export pass. Component tests for the strip and the slider with jest-expo.",
+   "verify": "py -3.12 scripts/check.py mobile"
+  },
+  {
+   "id": "T9",
+   "lane": "mobile",
+   "depends_on": [
+    "T8"
+   ],
+   "title": "iOS and Android app: saved commutes, reminder, explanation (features 10, 11)",
+   "details": "Save a commute, list saved ones, connect Telegram (open the bot link), show the explanation with an English or Hindi switch. Schedule a local notification before the usual leave time with expo-notifications: local notifications work in Expo Go, remote push does not, so push is out of scope. The notification opens the trip check.",
+   "acceptance": "Typecheck and Android export pass. Tests for saving a commute and scheduling the reminder with the notification module mocked.",
+   "verify": "py -3.12 scripts/check.py mobile"
+  },
+  {
+   "id": "T10",
+   "depends_on": [
+    "T5",
+    "T7",
+    "T9"
+   ],
+   "title": "Integration on this laptop",
+   "details": "Start scripts/local.py. Point web and mobile at it (mobile through the laptop's LAN address). Run: replay 30 Dec 2025 Greater Noida to Agra by car; today's live forecast for the same route; two-wheeler on a short city route; save a commute and trigger the alert job by hand. Fix what breaks. Take screenshots of the website at 375 and 1440 px and of the Expo web build of the app, save them in docs/screens, open them and fix what looks wrong.",
+   "acceptance": "plan/PROGRESS.md shows the real output of each run, three times in a row with the same result, and lists the screenshots.",
+   "verify": "py -3.12 scripts/check.py all"
+  },
+  {
+   "id": "T11",
+   "depends_on": [
+    "T10"
+   ],
+   "title": "Review, docs and the AWS list",
+   "details": "Review as a strict senior engineer: no secrets or personal data in the tree or git history, input limits, throttling, CORS, least-privilege IAM in template.yaml, cost if the public link is abused. Fix what could leak data or run up cost. Write README.md (run locally in a few commands, architecture, AWS services and the file that uses each), WRITEUP.md (problem, solution, AWS use, what is replayed and what is live, AI tools used: Claude, Claude Code and any other used), VIDEO.md (the shot list from the plan with real numbers). In plan/PROGRESS.md add 'AWS PENDING': every deploy step in order with exact commands, including Amplify hosting for web and EAS builds for Android and iOS, noting that iOS installs need an Apple Developer account.",
+   "acceptance": "All checks pass and every number in the docs comes from a command in this repo.",
+   "verify": "py -3.12 scripts/check.py all"
+  }
+ ],
+ "hooks": {
+  "after_task": "py -3 tools/push.py",
+  "after_job": "py -3 tools/push.py"
+ }
+}
