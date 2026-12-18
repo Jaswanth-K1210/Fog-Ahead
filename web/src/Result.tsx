@@ -1,5 +1,6 @@
-import { BANDS, type CheckResult, formatDate, formatKm, formatTime, type Option, type Point } from '@fogahead/shared';
+import { BANDS, type CheckResult, formatDate, formatKm, formatTime, type Language, type Option, type Point } from '@fogahead/shared';
 import { type Ref, useState } from 'react';
+import Explanation from './Explanation';
 import { BAND_ICONS } from './icons';
 import { advice, coldest, milestones, stretches, timeOn, worse } from './trip';
 
@@ -60,7 +61,14 @@ function Cold({ points }: { points: Point[] }) {
   );
 }
 
-export default function Result({ result: r, headingRef }: { result: CheckResult; headingRef: Ref<HTMLHeadingElement> }) {
+interface Props {
+  result: CheckResult;
+  headingRef: Ref<HTMLHeadingElement>;
+  language: Language;
+  onLanguage: (language: Language) => void;
+}
+
+export default function Result({ result: r, headingRef, language, onLanguage }: Props) {
   const [index, setIndex] = useState(0);
   const chosen = r.options[index];
   const best = r.options.findIndex((o) => o.depart === r.best_leave?.depart);
@@ -153,6 +161,8 @@ export default function Result({ result: r, headingRef }: { result: CheckResult;
           </table>
         </div>
       </details>
+
+      <Explanation result={r} language={language} onLanguage={onLanguage} />
     </section>
   );
 }

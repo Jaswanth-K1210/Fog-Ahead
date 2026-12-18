@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 import { checkTrip, OPENING_TRIP } from './api';
 import App from './App';
+import { daysInWords } from './Commutes';
 import { BAND_ICONS } from './icons';
 import { advice, coldest, duration, milestones, stretches, timeOn } from './trip';
 
@@ -66,4 +67,10 @@ test('durations, other days and the coldest point', () => {
 test('without a server only the bundled replay is answered', async () => {
   expect(await checkTrip(OPENING_TRIP, '')).toBe(replayFixture);
   await expect(checkTrip({ ...OPENING_TRIP, mode: 'two_wheeler' }, '')).rejects.toMatchObject({ code: 'no_server' });
+});
+
+test('days are read out in week order', () => {
+  expect(daysInWords(['fri', 'mon', 'tue', 'wed', 'thu'])).toBe('Monday to Friday');
+  expect(daysInWords(['sun', 'mon'])).toBe('Monday, Sunday');
+  expect(daysInWords(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])).toBe('every day');
 });

@@ -1,8 +1,9 @@
-import { ApiError, type CheckRequest, type CheckResult, type Mode } from '@fogahead/shared';
+import { ApiError, type CheckRequest, type CheckResult, type Language, type Mode } from '@fogahead/shared';
 import { replayFixture } from '@fogahead/shared/replay';
 import { Car, Motorbike, TriangleAlert } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { checkTrip, OPENING_TRIP, sameTrip } from './api';
+import Commutes from './Commutes';
 import Result from './Result';
 
 const DAY = 86_400_000;
@@ -14,7 +15,14 @@ type State =
   | { is: 'loading'; slow: boolean }
   | { is: 'failed'; message: string };
 
+const onHash = (changed: () => void) => {
+  window.addEventListener('hashchange', changed);
+  return () => window.removeEventListener('hashchange', changed);
+};
+
 export default function App() {
+  const commutes = useSyncExternalStore(onHash, () => location.hash === '#/commutes', () => false);
+  const [language, setLanguage] = useState<Language>('en');
   const [from, setFrom] = useState(OPENING_TRIP.from);
   const [to, setTo] = useState(OPENING_TRIP.to);
   const [mode, setMode] = useState<Mode>(OPENING_TRIP.mode);
@@ -24,6 +32,16 @@ export default function App() {
   const heading = useRef<HTMLHeadingElement>(null);
   const submitted = useRef(false);
   const checkSeq = useRef(0);
+  const pageTitle = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(commutes);
+
+  useEffect(() => {
+    document.title = commutes ? 'Saved commutes, FogAhead' : 'FogAhead: fog on your road, when you reach it';
+    if (shown.current === commutes) return;
+    shown.current = commutes;
+    window.scrollTo(0, 0);
+    pageTitle.current?.focus();
+  }, [commutes]);
 
   const trip: CheckRequest = {
     from: from.trim(), to: to.trim(), mode,
@@ -65,16 +83,27 @@ export default function App() {
     <>
       <header className="sign">
         <div>
-          <p className="name">FogAhead</p>
-          <h1>Know where the fog is before you reach it</h1>
+          <nav aria-label="Pages">
+            <p className="name">FogAhead</p>
+            <a href="#/" aria-current={commutes ? undefined : 'page'}>Check a trip</a>
+            <a href="#/commutes" aria-current={commutes ? 'page' : undefined}>Saved commutes</a>
+          </nav>
+          <h1 ref={pageTitle} tabIndex={-1}>
+            {commutes ? 'Hear about the fog before you leave' : 'Know where the fog is before you reach it'}
+          </h1>
           <p>
-            On winter mornings in North India, a weather app tells you it is foggy at home, but not which part of
-            your road will be in fog when you get there, or when to leave to meet less of it.
+            {commutes
+              ? `Save a commute and connect Telegram. On the days you choose, FogAhead checks the road before you leave
+                and sends a message if dense fog is expected. No message is not a promise of a clear road.`
+              : `On winter mornings in North India, a weather app tells you it is foggy at home, but not which part of
+                your road will be in fog when you get there, or when to leave to meet less of it.`}
           </p>
         </div>
       </header>
 
-      <main>
+      {commutes && <main><Commutes /></main>}
+      {/* Hidden, not removed, so that the trip is still there when the visitor comes back. */}
+      <main hidden={commutes}>
         <form onSubmit={submit} aria-label="Your trip">
           <div className="places">
             <label>From
@@ -116,7 +145,8 @@ export default function App() {
         {state.is === 'failed' && (
           <p role="alert" className="message failed"><TriangleAlert size={22} aria-hidden="true" />{state.message}</p>
         )}
-        {state.is === 'done' && <Result key={state.id} result={state.result} headingRef={heading} />}
+        {state.is === 'done' && <Result key={state.id} result={state.result} headingRef={heading}
+          language={language} onLanguage={setLanguage} />}
       </main>
 
       <footer>
