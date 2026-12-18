@@ -5,8 +5,9 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "fogahead",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "web": { "output": "single" },
-    "plugins": ["expo-router"]
+    "plugins": ["expo-router", "@react-native-community/datetimepicker"],
+    "extra": { "apiUrl": "" }
   }
 }
