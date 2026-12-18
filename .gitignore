@@ -9,3 +9,7 @@ samconfig.toml
 .tmp/
 playwright-report/
 test-results/
+.DS_Store
+.expo/
+expo-env.d.ts
+*.tsbuildinfo

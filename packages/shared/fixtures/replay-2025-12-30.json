@@ -1,0 +1,655 @@
+{
+ "route": {
+  "name": "Greater Noida to Agra",
+  "km": 151,
+  "approximate": true,
+  "source": "Straight lines between approximate checkpoints"
+ },
+ "mode": "car",
+ "depart": "2025-12-30T06:00:00+05:30",
+ "fog_km": 151,
+ "unknown_km": 0,
+ "arrive": "2025-12-30T07:53:31+05:30",
+ "points": [
+  {
+   "km": 0,
+   "eta": "2025-12-30T06:00:00+05:30",
+   "visibility_m": 100,
+   "band": "dense",
+   "temp_c": 8.2,
+   "wind_kmh": null,
+   "feels_like_c": null
+  },
+  {
+   "km": 24,
+   "eta": "2025-12-30T06:17:51+05:30",
+   "visibility_m": 80,
+   "band": "dense",
+   "temp_c": null,
+   "wind_kmh": null,
+   "feels_like_c": null
+  },
+  {
+   "km": 59,
+   "eta": "2025-12-30T06:44:01+05:30",
+   "visibility_m": 60,
+   "band": "dense",
+   "temp_c": null,
+   "wind_kmh": null,
+   "feels_like_c": null
+  },
+  {
+   "km": 98,
+   "eta": "2025-12-30T07:13:25+05:30",
+   "visibility_m": 60,
+   "band": "dense",
+   "temp_c": null,
+   "wind_kmh": null,
+   "feels_like_c": null
+  },
+  {
+   "km": 151,
+   "eta": "2025-12-30T07:53:31+05:30",
+   "visibility_m": 80,
+   "band": "dense",
+   "temp_c": null,
+   "wind_kmh": null,
+   "feels_like_c": null
+  }
+ ],
+ "best_leave": {
+  "depart": "2025-12-30T10:00:00+05:30",
+  "fog_km": 0,
+  "arrive": "2025-12-30T11:53:31+05:30"
+ },
+ "options": [
+  {
+   "depart": "2025-12-30T06:00:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T07:53:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T06:00:00+05:30",
+     "visibility_m": 100,
+     "band": "dense",
+     "temp_c": 8.2,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T06:17:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T06:44:01+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T07:13:25+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T07:53:31+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T06:30:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T08:23:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T06:30:00+05:30",
+     "visibility_m": 100,
+     "band": "dense",
+     "temp_c": 8.2,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T06:47:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T07:14:01+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T07:43:25+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T08:23:31+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T07:00:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T08:53:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T07:00:00+05:30",
+     "visibility_m": 100,
+     "band": "dense",
+     "temp_c": 8.5,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T07:17:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T07:44:01+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T08:13:25+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T08:53:31+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T07:30:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T09:23:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T07:30:00+05:30",
+     "visibility_m": 100,
+     "band": "dense",
+     "temp_c": 8.5,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T07:47:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T08:14:01+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T08:43:25+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T09:23:31+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T08:00:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T09:53:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T08:00:00+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": 9.4,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T08:17:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T08:44:01+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T09:13:25+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T09:53:31+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T08:30:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T10:23:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T08:30:00+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": 9.4,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T08:47:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T09:14:01+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T09:43:25+05:30",
+     "visibility_m": 60,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T10:23:31+05:30",
+     "visibility_m": 120,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T09:00:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T10:53:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T09:00:00+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": 10.6,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T09:17:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T09:44:01+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T10:13:25+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T10:53:31+05:30",
+     "visibility_m": 120,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T09:30:00+05:30",
+   "fog_km": 151,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T11:23:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T09:30:00+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": 10.6,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T09:47:51+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T10:14:01+05:30",
+     "visibility_m": 540,
+     "band": "light",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T10:43:25+05:30",
+     "visibility_m": 80,
+     "band": "dense",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T11:23:31+05:30",
+     "visibility_m": 8760,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T10:00:00+05:30",
+   "fog_km": 0,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T11:53:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T10:00:00+05:30",
+     "visibility_m": 9560,
+     "band": "clear",
+     "temp_c": 13.3,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T10:17:51+05:30",
+     "visibility_m": 9260,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T10:44:01+05:30",
+     "visibility_m": 540,
+     "band": "light",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T11:13:25+05:30",
+     "visibility_m": 6940,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T11:53:31+05:30",
+     "visibility_m": 8760,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T10:30:00+05:30",
+   "fog_km": 0,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T12:23:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T10:30:00+05:30",
+     "visibility_m": 9560,
+     "band": "clear",
+     "temp_c": 13.3,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T10:47:51+05:30",
+     "visibility_m": 9260,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T11:14:01+05:30",
+     "visibility_m": 10040,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T11:43:25+05:30",
+     "visibility_m": 6940,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T12:23:31+05:30",
+     "visibility_m": 9900,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  },
+  {
+   "depart": "2025-12-30T11:00:00+05:30",
+   "fog_km": 0,
+   "unknown_km": 0,
+   "arrive": "2025-12-30T12:53:31+05:30",
+   "points": [
+    {
+     "km": 0,
+     "eta": "2025-12-30T11:00:00+05:30",
+     "visibility_m": 11960,
+     "band": "clear",
+     "temp_c": 15.4,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 24,
+     "eta": "2025-12-30T11:17:51+05:30",
+     "visibility_m": 10520,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 59,
+     "eta": "2025-12-30T11:44:01+05:30",
+     "visibility_m": 10040,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 98,
+     "eta": "2025-12-30T12:13:25+05:30",
+     "visibility_m": 10560,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    },
+    {
+     "km": 151,
+     "eta": "2025-12-30T12:53:31+05:30",
+     "visibility_m": 9900,
+     "band": "clear",
+     "temp_c": null,
+     "wind_kmh": null,
+     "feels_like_c": null
+    }
+   ]
+  }
+ ],
+ "forecast": {
+  "source": "Open-Meteo historical forecast API, hourly, Asia/Kolkata",
+  "made_at": null,
+  "replay": true
+ }
+}

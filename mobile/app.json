@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "FogAhead",
+    "slug": "fogahead",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "fogahead",
+    "userInterfaceStyle": "automatic",
+    "web": { "output": "single" },
+    "plugins": ["expo-router"]
+  }
+}
