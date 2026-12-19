@@ -58,7 +58,7 @@ Checks one trip.
 | `from`, `to` | string | Place names, 2 to 100 characters, not the same place. The server finds the place |
 | `mode` | `car` or `two_wheeler` | Required |
 | `depart` | ISO timestamp, optional | Live: defaults to now, must not be in the past (5 minutes of grace) and must be inside the forecast. Replay: must fall on `replay_date` in IST; defaults to 06:00 |
-| `replay_date` | `YYYY-MM-DD`, optional | A past day in IST. Uses the archived forecast of that day |
+| `replay_date` | `YYYY-MM-DD`, optional | A past day in IST, from `2016-01-01` on (where the archive starts). Uses the archived forecast of that day |
 | `window_hours` | integer 1 to 6, optional | How far after `depart` departures are tried, every 30 minutes, both ends included. Default 3 |
 
 ```json
@@ -111,7 +111,7 @@ A commute:
 
 Request: `from`, `to` and `mode` as in `/check`; `leave_time` as `HH:MM` in IST; `days`, 1 to 7 different values of `mon tue wed thu fri sat sun`; `language`, `en` or `hi`. All are required. A key can hold at most 10 commutes.
 
-Answer `201`: the commute. Errors: 400 (also when the key already holds 10), 401, 404 `place_not_found`, 413, 500, 502.
+Answer `201`: the commute. Errors: 400 (also when the key already holds 10), 401, 404 `place_not_found`, 404 `route_not_found`, 413, 500, 502.
 
 ### GET /commutes
 
@@ -135,12 +135,12 @@ Answer `200`:
 {"text": "...", "language": "en", "source": "bedrock"}
 ```
 
-`source` is `template` when Bedrock failed or its text had a number that is not in the result. That is still a 200. Errors: 400, 413, 500.
+`source` is `template` when Bedrock failed, or its text had a number that is not in the result, left out a distance or the best time, or broke another wording rule. That is still a 200. Errors: 400, 413, 500.
 
 ## POST /telegram
 
 The webhook that Telegram calls. Clients never call it.
 
-Request: a Telegram `Update` object, with the header `X-Telegram-Bot-Api-Secret-Token`. `/start <code>` links the chat to the commute with that code; a code works once. Other updates, and an `update_id` seen before, are ignored.
+Request: a Telegram `Update` object, with the header `X-Telegram-Bot-Api-Secret-Token`. `/start <code>` links the chat to the commute with that code; a code works once, and the chat gets a message that it is connected. Other updates, and an `update_id` seen before, are ignored.
 
 Answer `200`: `{"ok": true}`, also for ignored updates and unknown codes, so that Telegram does not send them again. Errors: 400 (not JSON), 403, 413, 500.

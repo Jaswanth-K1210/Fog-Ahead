@@ -13,3 +13,4 @@ test-results/
 .expo/
 expo-env.d.ts
 *.tsbuildinfo
+.hypothesis/
