@@ -3,6 +3,7 @@
 KEY#<sha256 of the client's key> / c_<id>   a commute
 CODE#<code> / V1                            which commute a Telegram code belongs to, until it is used
 UPDATE#<update_id> / V1                     a Telegram update that linked a chat, kept for a day
+ALERT#<commute id>#<date> / V1              the alert of that day went out, kept for two days
 
 The index `by_leave_time` holds only commutes, because only they have `leave_time`.
 """
@@ -77,14 +78,14 @@ class Commutes:
         if "code" in old:
             self.table.delete_item(Key={"pk": f"CODE#{old['code']}", "sk": "V1"})
 
-    def link(self, code: str, chat_id: int, update_id: int) -> bool:
-        """Links a chat to the commute with this code. False when the code is unknown or used, or the update was seen.
+    def link(self, code: str, chat_id: int, update_id: int) -> dict | None:
+        """Links a chat to the commute with this code and returns it. None when the code is unknown or used, or the update was seen.
 
         One transaction, so a failure half way leaves nothing behind and Telegram's retry can still link.
         """
         found = self.table.get_item(Key={"pk": f"CODE#{code}", "sk": "V1"}, ConsistentRead=True).get("Item")
         if not found:
-            return False
+            return None
         client, name = self.table.meta.client, self.table.name
         try:
             client.transact_write_items(TransactItems=[
@@ -101,9 +102,28 @@ class Commutes:
         except client.exceptions.TransactionCanceledException as exc:
             reasons = {r.get("Code") for r in exc.response.get("CancellationReasons", [])}
             if reasons <= {"None", "ConditionalCheckFailed"}:
-                return False
+                return None
             raise  # a conflict or throttling: Telegram sends it again
+        return self.table.get_item(Key={"pk": found["owner"], "sk": found["commute"]}, ConsistentRead=True).get("Item")
+
+    def _alert(self, commute: dict, leaves: datetime) -> dict:
+        return {"pk": f"ALERT#{commute['id']}#{leaves:%Y-%m-%d}", "sk": "V1"}
+
+    def alerted(self, commute: dict, leaves: datetime) -> bool:
+        return "Item" in self.table.get_item(Key=self._alert(commute, leaves), ConsistentRead=True)
+
+    def claim_alert(self, commute: dict, leaves: datetime) -> bool:
+        """True for exactly one caller per commute and day: that one sends the alert."""
+        try:
+            self.table.put_item(Item={**self._alert(commute, leaves), "ttl": int(leaves.timestamp()) + 2 * 86400},
+                                ConditionExpression="attribute_not_exists(pk)")
+        except self.table.meta.client.exceptions.ConditionalCheckFailedException:
+            return False
         return True
+
+    def release_alert(self, commute: dict, leaves: datetime) -> None:
+        """The alert did not go out, so the next run may try again."""
+        self.table.delete_item(Key=self._alert(commute, leaves))
 
     def due(self, now: datetime, first: int = 40, last: int = 50) -> list[tuple[dict, datetime]]:
         """(commute item, when it leaves) for every commute leaving `first` to `last` minutes from now (IST)."""

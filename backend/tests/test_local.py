@@ -73,6 +73,16 @@ def test_commute_over_http(url):
     assert json.loads(http(url + "/commutes", **key)[2]) == {"commutes": []}
 
 
+def test_explanation_over_http_says_that_bedrock_is_a_fake(url):
+    trip = {"from": "Greater Noida", "to": "Agra", "mode": "car", "replay_date": "2025-12-30", "window_hours": 5}
+    result = json.loads(http(url + "/check", "POST", trip)[2])
+    for o in result["options"]:
+        del o["points"]
+    status, _, raw = http(url + "/explain", "POST", {"result": result, "language": "hi"})
+    answer = json.loads(raw)
+    assert status == 200 and answer["source"] == "bedrock" and answer["text"].startswith("[Local fake of Bedrock]")
+
+
 def test_cors_and_unknown_paths(url):
     status, headers, _ = http(url + "/commutes", "OPTIONS", Origin="http://localhost:8081")
     assert status == 204 and "DELETE" in headers["access-control-allow-methods"]

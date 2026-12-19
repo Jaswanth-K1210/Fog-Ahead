@@ -1,6 +1,6 @@
 """Lambda entry points: `api` for the HTTP API (payload format 2.0, routed on routeKey) and `alerts` for the
 schedule. See CONTRACT.md. The functions marked @cache build the AWS clients; scripts/local.py and the tests
-replace `route_provider` and `forecast_provider`."""
+replace `route_provider`, `forecast_provider`, `telegram` and `bedrock`."""
 import hmac
 import json
 import os
@@ -11,6 +11,7 @@ from datetime import datetime
 from functools import cache
 
 import boto3
+from botocore.config import Config
 
 from fog import explain, requests
 from fog.commutes import Commutes
@@ -18,6 +19,7 @@ from fog.errors import FogAheadError, ForbiddenError, KeyRequiredError, NotFound
 from fog.forecast import DynamoForecastCache, OpenMeteoLive, OpenMeteoReplay
 from fog.routes import AmazonLocationRoutes
 from fog.rules import IST, check as check_rules, place_points
+from fog.telegram import NotSent, Telegram, alert as alert_text, linked as linked_text
 
 
 def now() -> datetime:
@@ -44,10 +46,24 @@ def forecast_provider(replay: bool):
     return (OpenMeteoReplay if replay else OpenMeteoLive)(cache=DynamoForecastCache(table=table()))
 
 
+def parameter(name: str) -> str:
+    return boto3.client("ssm").get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
+
+
 @cache
 def telegram_secret() -> str:
-    got = boto3.client("ssm").get_parameter(Name=os.environ["TELEGRAM_SECRET_PARAM"], WithDecryption=True)
-    return got["Parameter"]["Value"]
+    return parameter(os.environ["TELEGRAM_SECRET_PARAM"])
+
+
+@cache
+def telegram() -> Telegram:
+    return Telegram(parameter(os.environ["TELEGRAM_TOKEN_PARAM"]))
+
+
+@cache
+def bedrock():
+    # one short try: the template is ready when it fails
+    return boto3.client("bedrock-runtime", config=Config(connect_timeout=2, read_timeout=10, retries={"total_max_attempts": 1}))
 
 
 def log(**fields) -> None:
@@ -120,7 +136,13 @@ def delete_commute(event):
 
 def post_explain(event):
     facts, language = requests.explain(requests.body(event))
-    return 200, {"text": explain.template(facts, language), "language": language, "source": "template"}
+    try:
+        text, source = explain.bedrock(bedrock(), facts, language), "bedrock"
+    except Exception as exc:  # whatever went wrong, the rules' answer still gets its sentence
+        text, source = explain.template(facts, language), "template"
+        why = {"refused": str(exc)} if isinstance(exc, explain.Refused) else fault(exc)
+        log(level="WARNING", job="explain", source=source, **why)
+    return 200, {"text": text, "language": language, "source": source}
 
 
 def post_telegram(event):
@@ -135,7 +157,12 @@ def post_telegram(event):
     text = message.get("text")
     start = re.fullmatch(r"/start(?:@\w+)? +([A-Z0-9]{12})\s*", text) if isinstance(text, str) else None
     if start and type(chat_id) is int and type(update.get("update_id")) is int:
-        commutes().link(start[1], chat_id, update["update_id"])
+        commute = commutes().link(start[1], chat_id, update["update_id"])
+        if commute:
+            try:
+                telegram().send(chat_id, linked_text(commute))
+            except Exception as exc:  # the chat is linked; an error here would only make Telegram repeat a used code
+                log(level="WARNING", job="telegram_reply", **fault(exc))
     return 200, {"ok": True}
 
 
@@ -173,8 +200,34 @@ def api(event: dict, context) -> dict:
             "body": json.dumps(body, ensure_ascii=False)}
 
 
+def send_alert(commute: dict, leaves: datetime) -> bool:
+    """Checks one commute and sends its alert when dense fog is expected. True when a message went out."""
+    if "chat_id" not in commute or commutes().alerted(commute, leaves):
+        return False
+    trip = {f: commute[f] for f in ("from", "to", "mode")}
+    result = run_check({**trip, "depart": leaves, "replay_date": None, "window_hours": 3})
+    if not result["fog_km"] or not commutes().claim_alert(commute, leaves):
+        return False
+    try:
+        # the template, not Bedrock: an alert must not wait for a model or differ from the rules
+        facts, language = requests.explain({"result": result, "language": commute["language"]})
+        telegram().send(int(commute["chat_id"]), alert_text(commute, explain.template(facts, language)))
+    except NotSent:
+        commutes().release_alert(commute, leaves)
+        raise
+    return True
+
+
 def alerts(event: dict, context) -> dict:
-    """The morning alert job. For now it only finds the commutes that leave soon; T5 checks them and sends."""
-    due = commutes().due(now())
-    log(level="INFO", job="alerts", due=len(due))
-    return {"due": len(due)}
+    """The morning alert job, every 5 minutes. A commute is due in two or three runs, so a failed one is tried again."""
+    # ponytail: one after the other, inside the 120 s of the function; fan out over SQS when there are many commutes
+    due, sent, failed = commutes().due(now()), 0, 0
+    for commute, leaves in due:
+        try:
+            sent += send_alert(commute, leaves)
+        except Exception as exc:  # one broken commute must not stop the others
+            failed += 1
+            log(level="ERROR", job="alerts", **fault(exc))
+    counts = {"due": len(due), "sent": sent, "failed": failed}
+    log(level="ERROR" if failed else "INFO", job="alerts", **counts)
+    return counts

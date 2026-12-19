@@ -24,8 +24,27 @@ NOW = datetime(2026, 12, 21, 6, 15, tzinfo=IST)  # a Monday
 CACHED = (handlers.table, handlers.commutes, handlers.telegram_secret)
 
 
+class Outbox(list):
+    """A Telegram that keeps what it is given, or fails with `error`."""
+    error = None
+
+    def send(self, chat_id, text):
+        if self.error:
+            raise self.error
+        self.append((chat_id, text))
+
+
+def no_bedrock():
+    raise RuntimeError("Bedrock is not here")
+
+
+@pytest.fixture
+def outbox():
+    return Outbox()
+
+
 @pytest.fixture(autouse=True)
-def backend(monkeypatch):
+def backend(monkeypatch, outbox):
     for name in [n for n in os.environ if n.startswith("AWS_")]:
         monkeypatch.delenv(name)
     for name, value in {"AWS_DEFAULT_REGION": "us-east-1", "TABLE_NAME": "t", "TELEGRAM_BOT": "example_bot",
@@ -40,6 +59,8 @@ def backend(monkeypatch):
         monkeypatch.setattr(handlers, "forecast_provider",
                             lambda replay: FileForecast(RECORDED / f"open-meteo-{'replay' if replay else 'live'}.json", replay=replay))
         monkeypatch.setattr(handlers, "now", lambda: NOW)
+        monkeypatch.setattr(handlers, "telegram", lambda: outbox)
+        monkeypatch.setattr(handlers, "bedrock", no_bedrock)
         yield
     for f in CACHED:
         f.cache_clear()
@@ -268,7 +289,7 @@ def test_alert_job_finds_commutes_leaving_in_40_to_50_minutes_today():
     for leave, days in (("06:54", ["mon"]), ("06:55", ["mon"]), ("07:05", ["mon"]), ("07:06", ["mon"]), ("07:00", ["tue"])):
         assert call("POST /commutes", {**COMMUTE, "leave_time": leave, "days": days}, KEY)[0] == 201
     assert sorted(item["leave_time"] for item, _ in handlers.commutes().due(NOW)) == ["06:55", "07:05"]
-    assert handlers.alerts({}, None) == {"due": 2}
+    assert handlers.alerts({}, None) == {"due": 2, "sent": 0, "failed": 0}  # no chat is linked
 
 
 def test_alert_job_looks_at_the_next_day_before_midnight():

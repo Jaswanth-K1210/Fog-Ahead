@@ -135,12 +135,12 @@ Answer `200`:
 {"text": "...", "language": "en", "source": "bedrock"}
 ```
 
-`source` is `template` when Bedrock failed or its text had a number that is not in the result. That is still a 200. Errors: 400, 413, 500.
+`source` is `template` when Bedrock failed, or its text had a number that is not in the result, left out a distance or the best time, or broke another wording rule. That is still a 200. Errors: 400, 413, 500.
 
 ## POST /telegram
 
 The webhook that Telegram calls. Clients never call it.
 
-Request: a Telegram `Update` object, with the header `X-Telegram-Bot-Api-Secret-Token`. `/start <code>` links the chat to the commute with that code; a code works once. Other updates, and an `update_id` seen before, are ignored.
+Request: a Telegram `Update` object, with the header `X-Telegram-Bot-Api-Secret-Token`. `/start <code>` links the chat to the commute with that code; a code works once, and the chat gets a message that it is connected. Other updates, and an `update_id` seen before, are ignored.
 
 Answer `200`: `{"ok": true}`, also for ignored updates and unknown codes, so that Telegram does not send them again. Errors: 400 (not JSON), 403, 413, 500.

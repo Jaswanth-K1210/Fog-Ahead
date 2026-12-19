@@ -2,15 +2,17 @@
 
 Starts a fake AWS (moto) on 127.0.0.1, creates the table of template.yaml in it, serves the Lambda handlers on
 http://127.0.0.1:8787 and runs the alert job every minute. The data is gone when it stops. Routes come from
-data/routes/, forecasts from Open-Meteo over the internet. A phone needs --host 0.0.0.0 and this laptop's address.
+data/routes/, forecasts from Open-Meteo over the internet. Telegram and Bedrock are fakes that print to the log. A phone needs --host 0.0.0.0 and this laptop's address.
 """
 import argparse
 import logging
 import os
 import pathlib
+import json
 import re
 import secrets
 import socket
+import subprocess
 import sys
 import threading
 import traceback
@@ -19,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VENV = ROOT / ".venv" / "bin" / "python"
+VENV = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 LOCAL_ORIGIN = re.compile(r"http://(localhost|127\.0\.0\.1)(:\d+)?")
 MAX_BODY = 10 * 1024 * 1024  # API Gateway's own limit
 
@@ -66,13 +68,32 @@ def create_resources(telegram_secret):
     boto3.client("ssm").put_parameter(Name=os.environ["TELEGRAM_SECRET_PARAM"], Value=telegram_secret, Type="SecureString")
 
 
+class FakeTelegram:
+    def send(self, chat_id, text):
+        print(f"[fake Telegram] to chat {chat_id}: {text}", flush=True)
+
+
+class FakeBedrock:
+    """Answers like Converse, with a sentence that says it is a fake."""
+
+    def converse(self, **request):
+        facts = json.loads(request["messages"][0]["content"][0]["text"])
+        best = facts["best_leave"]
+        text = (f"[Local fake of Bedrock] Leaving at {facts['depart']}: dense fog on {facts['fog_km']} km, no forecast for "
+                f"{facts['unknown_km']} km" + (f"; least fog when leaving at {best['depart']}." if best else "."))
+        print(f"[fake Bedrock] {request['modelId']} got {json.dumps(facts)}", flush=True)
+        return {"stopReason": "end_turn", "output": {"message": {"role": "assistant", "content": [{"text": text}]}}}
+
+
 def load_handlers():
-    """The Lambda module, with saved routes in place of Amazon Location Service, which moto does not have."""
+    """The Lambda module, with stand-ins for what moto does not have: saved routes, fake Telegram, fake Bedrock."""
     sys.path.insert(0, str(ROOT / "backend"))
     import handlers
     from fog.routes import SavedRoutes
     saved = SavedRoutes()
     handlers.route_provider = lambda: saved
+    fake_telegram, fake_bedrock = FakeTelegram(), FakeBedrock()
+    handlers.telegram, handlers.bedrock = lambda: fake_telegram, lambda: fake_bedrock
     # built here once, because creating boto3 clients from several threads is not safe
     handlers.commutes(), handlers.forecast_provider(True), handlers.forecast_provider(False), handlers.telegram_secret()
     return handlers
@@ -154,6 +175,7 @@ def main():
     args.add_argument("--host", default="127.0.0.1")
     args.add_argument("--port", type=int, default=8787)
     args = args.parse_args()
+    sys.stdout.reconfigure(errors="backslashreplace")  # a Windows console may not know Hindi letters
 
     aws = fake_aws()
     stop = threading.Event()
@@ -175,7 +197,13 @@ def main():
 if __name__ == "__main__":
     # one command: `python3.12 scripts/local.py` also works, as long as scripts/check.py has made .venv
     if VENV.exists() and pathlib.Path(sys.prefix) != ROOT / ".venv":
-        os.execv(VENV, [str(VENV), __file__, *sys.argv[1:]])
+        command = [str(VENV), __file__, *sys.argv[1:]]
+        if os.name == "nt":  # execv there splits paths with spaces and returns to the shell at once
+            try:
+                sys.exit(subprocess.run(command).returncode)
+            except KeyboardInterrupt:
+                sys.exit(0)
+        os.execv(VENV, command)
     import signal
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     main()

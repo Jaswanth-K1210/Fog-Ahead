@@ -16,6 +16,11 @@ Parameters:
     Default: /fogahead/telegram-secret
     AllowedPattern: ^/.+
     Description: Name of the SSM SecureString with the webhook secret. Made by hand, never in this template.
+  TelegramTokenParam:
+    Type: String
+    Default: /fogahead/telegram-token
+    AllowedPattern: ^/.+
+    Description: Name of the SSM SecureString with the bot token. Made by hand, never in this template.
 
 Globals:
   Function:
@@ -30,6 +35,7 @@ Globals:
         TABLE_NAME: !Ref Table
         TELEGRAM_BOT: !Ref TelegramBot
         TELEGRAM_SECRET_PARAM: !Ref TelegramSecretParam
+        TELEGRAM_TOKEN_PARAM: !Ref TelegramTokenParam
 
 Resources:
   # scripts/local.py creates its table from this definition too.
@@ -95,6 +101,17 @@ Resources:
             - Effect: Allow
               Action: ssm:GetParameter
               Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TelegramSecretParam}
+            # the model id in backend/fog/explain.py is a US inference profile, which may run the model in any US region
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource:
+                - !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/us.amazon.nova-2-lite-v1:0
+                - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/amazon.nova-2-lite-v1:0
+        - &token
+          Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TelegramTokenParam}
       Events:
         Health:
           Type: HttpApi
@@ -123,7 +140,7 @@ Resources:
     Properties:
       Handler: handlers.alerts
       Timeout: 120
-      Policies: [*data]
+      Policies: [*data, *token]
       Events:
         Every5Minutes:
           Type: ScheduleV2
