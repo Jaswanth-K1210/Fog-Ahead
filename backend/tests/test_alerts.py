@@ -271,3 +271,40 @@ def test_the_template_keeps_its_own_rules(fog, unknown, best):
     for language in ("en", "hi"):
         why = explain.problem(explain.template(f, language), "end_turn", f)
         assert why is None or (why == "distance left out" and unknown >= f["km"])
+
+
+def test_bedrock_and_the_alerts_have_daily_limits(monkeypatch, outbox, checks):
+    monkeypatch.setenv("DAILY_EXPLANATIONS", "1")
+    monkeypatch.setenv("DAILY_ALERTS", "1")
+    calls = []
+
+    class Client:
+        def converse(self, **request):
+            calls.append(1)
+            return {"stopReason": "end_turn", "output": {"message": {"content": [{"text": GOOD}]}}}
+    monkeypatch.setattr(handlers, "bedrock", lambda: Client())
+    ask = lambda: call("POST /explain", {"result": result(), "language": "en"})[1]["source"]
+    assert [ask(), ask()] == ["bedrock", "template"] and len(calls) == 1
+    saved(outbox)
+    saved(outbox, update=2)
+    assert run() == {"due": 2, "sent": 1, "failed": 1}
+
+
+# --- scripts/telegram_setup.py
+
+def test_the_setup_script_stores_both_secrets_and_prints_neither(monkeypatch, capsys):
+    import telegram_setup
+    sent = []
+
+    def urlopen(request, timeout):
+        sent.append((request.full_url, json.loads(request.data)))
+        return io.BytesIO(b'{"ok": true, "result": {"username": "example_bot"}}')
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
+    monkeypatch.setattr("getpass.getpass", lambda prompt: "123:TOKEN\n")
+    telegram_setup.main(["https://abc.execute-api.us-east-1.amazonaws.com/"])
+    secret = handlers.parameter("/fogahead/telegram-secret")
+    assert handlers.parameter("/fogahead/telegram-token") == "123:TOKEN" and len(secret) > 30
+    assert sent[1] == ("https://api.telegram.org/bot123:TOKEN/setWebhook", {
+        "url": "https://abc.execute-api.us-east-1.amazonaws.com/telegram", "secret_token": secret, "allowed_updates": ["message"]})
+    out = capsys.readouterr().out
+    assert "TOKEN" not in out and secret not in out and "@example_bot" in out

@@ -45,6 +45,11 @@ class NotFoundError(FogAheadError):
     code = "not_found"
 
 
+class BusyError(FogAheadError):
+    status = 429
+    code = "busy"
+
+
 class TooLargeError(FogAheadError):
     status = 413
     code = "too_large"

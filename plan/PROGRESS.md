@@ -1,6 +1,6 @@
 # Progress
 
-T1 to T10 are done. Open: T11 (review, docs, the AWS PENDING list). Details are in `plan/progress/`.
+T1 to T11 are done. Open: everything under AWS PENDING. Details are in `plan/progress/`.
 
 ## T10: the whole product on one laptop, 19 December 2026
 
@@ -67,3 +67,65 @@ Live numbers change with the weather.
 - `docs/screens/web-two-wheeler-375.png`
 
 All were made by round 1. The explanation in them is the local fake of Bedrock and says so.
+
+## AWS PENDING
+
+Nothing has run on AWS yet. A person runs these steps, in this order, from the root of the repository. Each command is one line and works in PowerShell and in `sh`. Replace what is in `<...>`. Everything is in `us-east-1`.
+
+### 1. Account (once)
+
+1. Install the AWS CLI and the SAM CLI (`uv tool install aws-sam-cli`), and sign in with a user that is not the root user.
+2. In the Billing console, make a monthly AWS Budget with an email alert. The daily limits below bound the use, the budget tells you about the rest.
+3. `aws sts get-caller-identity` shows the right account.
+
+### 2. Check the two services that can stop everything
+
+1. A place in India: `aws geo-places geocode --query-text "Greater Noida" --filter IncludeCountries=IND --max-results 1 --region us-east-1`
+2. A route by scooter: `aws geo-routes calculate-routes --origin 77.5227 28.4359 --destination 78.0081 27.1767 --travel-mode Scooter --region us-east-1 --query "Routes[0].Summary"`. Try `Car` too.
+3. Bedrock: `aws bedrock-runtime converse --model-id us.amazon.nova-2-lite-v1:0 --messages "role=user,content=[{text=Hello}]" --region us-east-1`. If it fails, go on: the template words the explanations.
+
+If routes fail for India, stop and use the replay for the video.
+
+### 3. Backend
+
+1. `sam build`
+2. `sam deploy --stack-name fogahead --region us-east-1 --resolve-s3 --capabilities CAPABILITY_IAM`
+3. Write down `ApiUrl` from the output. Test: `curl <ApiUrl>/health` (PowerShell: `curl.exe`) gives `{"ok": true}`.
+
+### 4. Website on Amplify Hosting
+
+1. Build with the address of the API. `sh`: `VITE_API_URL=<ApiUrl> npm run build -w web`. PowerShell: `$env:VITE_API_URL="<ApiUrl>"; npm run build -w web`
+2. `tar -a -c -f fogahead-web.zip -C web/dist .` on Windows; `cd web/dist && zip -r ../../fogahead-web.zip .` on a Mac. `index.html` must be at the top of the zip. Do not commit the zip.
+3. Amplify console, Create new app, Deploy without Git, upload the zip. Write down the site's address, without a `/` at the end.
+
+### 5. Telegram
+
+1. In Telegram, ask @BotFather for `/newbot` and keep the token. Do not put it in a chat, a file or a command.
+2. `.venv/Scripts/python.exe scripts/telegram_setup.py <ApiUrl>` on Windows, `.venv/bin/python ...` on a Mac. It asks for the token, stores both secrets in Parameter Store and sets the webhook.
+
+### 6. Connect them
+
+1. `sam deploy --stack-name fogahead --region us-east-1 --resolve-s3 --capabilities CAPABILITY_IAM --parameter-overrides WebOrigin=<site address> TelegramBot=<bot name without @>`
+2. Every later deploy needs the same `--parameter-overrides`. To raise a daily limit, add `DailyChecks=<number>`.
+
+### 7. Try it
+
+1. On the site: the replay of 30 December 2025, Greater Noida to Agra, 06:00, 09:00 and 10:00. The distance can differ from 162.2 km, because the route is Amazon's. Change VIDEO.md if it does.
+2. A live trip between two other places, by two-wheeler.
+3. The explanation says "Worded by AI". If it says standard wording, look for `"job": "explain"` in the log.
+4. Save a commute, connect Telegram on a phone, and get the "connected" message.
+5. Save a commute that leaves in 45 minutes. The log of `AlertsFunction` shows it as `due`. A message comes only if dense fog is forecast.
+6. `sam logs --stack-name fogahead --region us-east-1` shows no places, keys or chat ids.
+
+### 8. Android and iOS
+
+Run these in `mobile`, with a free Expo account:
+
+1. `npx eas-cli@latest login`, then `npx eas-cli@latest init`
+2. `npx eas-cli@latest env:set --name FOGAHEAD_API_URL --value <ApiUrl> --environment preview --visibility plaintext` (older versions call it `env:create`)
+3. `npx eas-cli@latest build -p android --profile preview` gives a link to an APK. Install it on a phone and try the reminder, which no test has covered.
+4. iOS: `npx eas-cli@latest build -p ios --profile preview`. Installing on an iPhone needs a paid Apple Developer account. Without one, show the app in Expo Go or on Android.
+
+### 9. After the event
+
+`sam delete --stack-name fogahead --region us-east-1`, delete the Amplify app, the two parameters under `/fogahead/`, and the bot. This deletes all saved commutes.

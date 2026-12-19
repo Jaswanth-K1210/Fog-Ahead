@@ -174,7 +174,8 @@ def test_commute_is_saved_listed_and_deleted_only_with_its_key():
     assert error("DELETE /commutes/{id}", key=other, **path) == (404, "not_found")
     assert call("DELETE /commutes/{id}", key=KEY, **path) == (204, None)
     assert error("DELETE /commutes/{id}", key=KEY, **path) == (404, "not_found")
-    assert handlers.table().scan()["Items"] == []  # the Telegram code is gone too
+    left = [i["pk"] for i in handlers.table().scan()["Items"]]
+    assert all(pk.startswith("SPENT#") for pk in left)  # the Telegram code is gone too, only the day's count stays
 
 
 def test_commutes_are_listed_oldest_first_and_end_at_ten(monkeypatch):
@@ -326,3 +327,28 @@ def test_the_short_city_trip_has_a_saved_route():
     status, r = call("POST /check", trip)
     assert status == 200 and 10 < r["route"]["km"] < 25
     assert r["route"]["approximate"] is True  # the timings are a car's
+
+
+def test_checks_stop_at_the_daily_limit_and_start_again_the_next_day(monkeypatch):
+    monkeypatch.setenv("DAILY_CHECKS", "2")
+    assert call("POST /check", REPLAY)[0] == 200
+    assert error("POST /check", {**REPLAY, "mode": "bus"}) == (400, "invalid_request")  # costs nothing
+    assert call("POST /commutes", COMMUTE, KEY)[0] == 201
+
+    def costs(*args):
+        raise AssertionError("a paid call after the limit")
+    with monkeypatch.context() as m:
+        m.setattr(handlers, "route_provider", costs)
+        assert error("POST /check", REPLAY) == error("POST /commutes", COMMUTE, "z" * 40) == (429, "busy")
+    assert call("GET /commutes", key=KEY)[0] == 200
+    monkeypatch.setattr(handlers, "now", lambda: NOW + timedelta(days=1))
+    assert call("POST /check", REPLAY)[0] == 200
+
+
+def test_a_very_long_route_is_refused_before_the_weather_is_asked(monkeypatch):
+    from fog.routes import Route
+    far = Route("far", "test", False, [(10.0, 77.0, 0.0), (28.0, 77.0, 90000.0)])
+    monkeypatch.setattr(handlers, "route_provider", lambda: type("R", (), {"route": lambda *a: far})())
+    monkeypatch.setattr(handlers, "forecast_provider", None)
+    assert error("POST /check", REPLAY) == (400, "invalid_request")
+    assert error("POST /commutes", COMMUTE, KEY) == (400, "invalid_request")

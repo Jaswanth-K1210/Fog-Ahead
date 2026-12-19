@@ -499,3 +499,21 @@ def test_a_very_long_route_is_split_into_requests_the_weather_service_accepts():
     got = OpenMeteoLive(http_get=get).forecast(points)
     assert sizes == [300, 300, 140]
     assert [next(iter(h.values()))["visibility_m"] for h in got.hourly] == list(range(740))
+
+
+def test_an_old_replay_is_kept_for_a_month_and_yesterday_for_30_minutes():
+    from fog.forecast import ARCHIVE_TTL_SECONDS
+    kept = []
+
+    class Cache:
+        def get_many(self, keys):
+            return {}
+
+        def put_many(self, entries, ttl_seconds=None):
+            kept.append(ttl_seconds)
+    hourly = {"hourly": {"time": [], "visibility": []}}
+    now = datetime(2026, 12, 19, 12, tzinfo=IST).timestamp()
+    provider = OpenMeteoReplay(cache=Cache(), http_get=lambda url, timeout: json.dumps(hourly).encode(), clock=lambda: now)
+    for day in ("2025-12-30", "2026-12-18"):
+        provider.forecast([{"lat": 28.0, "lon": 77.0}], replay_date=day)
+    assert kept == [ARCHIVE_TTL_SECONDS, None]

@@ -6,6 +6,8 @@
     "orientation": "portrait",
     "scheme": "fogahead",
     "userInterfaceStyle": "light",
+    "android": { "package": "com.fogahead.app" },
+    "ios": { "bundleIdentifier": "com.fogahead.app" },
     "web": { "output": "single" },
     "plugins": ["expo-router", "@react-native-community/datetimepicker", ["expo-secure-store", { "faceIDPermission": false }]],
     "extra": { "apiUrl": "" }

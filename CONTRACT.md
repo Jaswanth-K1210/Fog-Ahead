@@ -26,11 +26,12 @@ Every error from our code has this body. `message` is plain English that a clien
 | 404 | `not_found` | No such endpoint or commute |
 | 404 | `place_not_found` | `from` or `to` is not a place we can find in India |
 | 404 | `route_not_found` | No road route between the two places |
+| 429 | `busy` | Today's limit for everybody together is used up (`/check`, `POST /commutes`) |
 | 413 | `too_large` | Body over 32 KB |
 | 500 | `internal` | A fault on our side |
 | 502 | `upstream` | The route or weather service failed or timed out. The client may retry |
 
-API Gateway sends its own 429 and 503 with the body `{"message": "..."}`, so a client must accept an error without `error`. The shared client turns every failure into an `ApiError`.
+API Gateway sends its own 429 and 503 with the body `{"message": "..."}`, so a client must accept an error without `error`. Our own 429 has the body above. The shared client turns every failure into an `ApiError`.
 
 ### Fog bands
 
@@ -55,7 +56,7 @@ Checks one trip.
 
 | Field | Type | Rule |
 | --- | --- | --- |
-| `from`, `to` | string | Place names, 2 to 100 characters, not the same place. The server finds the place |
+| `from`, `to` | string | Place names, 2 to 100 characters, not the same place. The server finds the place. The route may be at most 1,000 km (400 `invalid_request`) |
 | `mode` | `car` or `two_wheeler` | Required |
 | `depart` | ISO timestamp, optional | Live: defaults to now, must not be in the past (5 minutes of grace) and must be inside the forecast. Replay: must fall on `replay_date` in IST; defaults to 06:00 |
 | `replay_date` | `YYYY-MM-DD`, optional | A past day in IST, from `2016-01-01` on (where the archive starts). Uses the archived forecast of that day |
@@ -135,7 +136,7 @@ Answer `200`:
 {"text": "...", "language": "en", "source": "bedrock"}
 ```
 
-`source` is `template` when Bedrock failed, or its text had a number that is not in the result, left out a distance or the best time, or broke another wording rule. That is still a 200. Errors: 400, 413, 500.
+`source` is `template` when Bedrock failed or its daily limit is used up, or its text had a number that is not in the result, left out a distance or the best time, or broke another wording rule. That is still a 200. Errors: 400, 413, 500.
 
 ## POST /telegram
 

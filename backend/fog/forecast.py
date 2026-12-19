@@ -21,6 +21,7 @@ LIVE_URL = "https://api.open-meteo.com/v1/forecast"
 REPLAY_URL = "https://historical-forecast-api.open-meteo.com/v1/forecast"
 TIMEOUT_SECONDS = 10.0
 CACHE_TTL_SECONDS = 30 * 60
+ARCHIVE_TTL_SECONDS = 30 * 24 * 3600  # a day that is a week old no longer changes
 FORECAST_DAYS = 3  # today and the next two
 MAX_POINTS = 300  # per request: 300 points were answered and 500 got "414 URI too large" (19 December 2026)
 DEFAULT_REPLAY_PATH = Path(__file__).resolve().parents[2] / "data" / "replay-2025-12-30.json"
@@ -48,7 +49,7 @@ class ForecastProvider(Protocol):
 
 class ForecastCache(Protocol):
     def get_many(self, keys: Sequence[str]) -> dict[str, tuple[HourlyMap, str, str | None]]: ...
-    def put_many(self, entries: Sequence[tuple[str, HourlyMap, str, str | None]]) -> None: ...
+    def put_many(self, entries: Sequence[tuple[str, HourlyMap, str, str | None]], ttl_seconds: int | None = None) -> None: ...
 
 
 def default_http_get(url: str, timeout: float) -> bytes:
@@ -168,10 +169,10 @@ class DynamoForecastCache:
                 pending = resp.get("UnprocessedKeys", {}).get(self.table.name, {}).get("Keys", [])
         return hits
 
-    def put_many(self, entries: Sequence[tuple[str, HourlyMap, str, str | None]]) -> None:
+    def put_many(self, entries: Sequence[tuple[str, HourlyMap, str, str | None]], ttl_seconds: int | None = None) -> None:
         if not entries:
             return
-        ttl = int(self.clock()) + self.ttl_seconds
+        ttl = int(self.clock()) + (ttl_seconds or self.ttl_seconds)
         seen: set[str] = set()
         with self.table.batch_writer() as batch:
             for key, hours, source, made_at in entries:
@@ -250,7 +251,9 @@ class _OpenMeteoBase:
                 fetched_by_idx[idx] = (hours, self.source, made_at)
                 to_store.append((keys[idx], hours, self.source, made_at))
             if self.cache is not None:
-                self.cache.put_many(to_store)
+                today = datetime.fromtimestamp(self.clock(), IST).date()
+                settled = replay_date is not None and replay_date <= today - timedelta(days=7)
+                self.cache.put_many(to_store, ttl_seconds=ARCHIVE_TTL_SECONDS if settled else None)
 
         hourly: list[HourlyMap] = []
         made_ats: list[str] = []

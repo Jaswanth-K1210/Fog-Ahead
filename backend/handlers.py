@@ -14,12 +14,16 @@ import boto3
 from botocore.config import Config
 
 from fog import explain, requests
+from fog.budget import spend
 from fog.commutes import Commutes
-from fog.errors import FogAheadError, ForbiddenError, KeyRequiredError, NotFoundError, RouteNotFoundError
+from fog.errors import FogAheadError, ForbiddenError, InvalidRequestError, KeyRequiredError, NotFoundError, RouteNotFoundError
 from fog.forecast import DynamoForecastCache, OpenMeteoLive, OpenMeteoReplay
 from fog.routes import AmazonLocationRoutes
 from fog.rules import IST, check as check_rules, place_points
 from fog.telegram import NotSent, Telegram, alert as alert_text, linked as linked_text
+
+
+MAX_ROUTE_KM = 1000  # a point every 5 km costs weather quota, and nobody commutes further
 
 
 def now() -> datetime:
@@ -82,13 +86,26 @@ def fault(exc: BaseException) -> dict:
     }
 
 
-def run_check(trip: dict) -> dict:
-    """The full /check answer for a trip from requests.check."""
+def allow(what: str) -> None:
+    """Counts one paid call against its daily limit in template.yaml. The defaults are for local runs."""
+    spend(table(), what, int(os.environ.get(f"DAILY_{what.upper()}") or 1000), now())
+
+
+def find_route(trip: dict):
+    """(route, points) of a trip."""
     route = route_provider().route(trip["from"], trip["to"], trip["mode"])
     try:
         points = place_points(route.line)
     except ValueError as exc:
         raise RouteNotFoundError("No road route found between these places.") from exc
+    if points[-1]["km"] > MAX_ROUTE_KM:
+        raise InvalidRequestError(f"Choose a trip of at most {MAX_ROUTE_KM:,} km.")
+    return route, points
+
+
+def run_check(trip: dict) -> dict:
+    """The full /check answer for a trip from requests.check."""
+    route, points = find_route(trip)
     day = trip["replay_date"]
     forecast = forecast_provider(day is not None).forecast(points, replay_date=day)
     return {
@@ -114,14 +131,17 @@ def get_health(event):
 
 
 def post_check(event):
-    return 200, run_check(requests.check(requests.body(event), now()))
+    trip = requests.check(requests.body(event), now())
+    allow("checks")
+    return 200, run_check(trip)
 
 
 def post_commutes(event):
     key = client_key(event)
     commute = requests.commute(requests.body(event))
     commutes().check_room(key)
-    route_provider().route(commute["from"], commute["to"], commute["mode"])  # refuses places and trips we cannot check later
+    allow("checks")
+    find_route(commute)  # refuses places and trips we cannot check later
     return 201, commutes().add(key, commute, now())
 
 
@@ -137,6 +157,7 @@ def delete_commute(event):
 def post_explain(event):
     facts, language = requests.explain(requests.body(event))
     try:
+        allow("explanations")
         text, source = explain.bedrock(bedrock(), facts, language), "bedrock"
     except Exception as exc:  # whatever went wrong, the rules' answer still gets its sentence
         text, source = explain.template(facts, language), "template"
@@ -205,6 +226,7 @@ def send_alert(commute: dict, leaves: datetime) -> bool:
     if "chat_id" not in commute or commutes().alerted(commute, leaves):
         return False
     trip = {f: commute[f] for f in ("from", "to", "mode")}
+    allow("alerts")
     result = run_check({**trip, "depart": leaves, "replay_date": None, "window_hours": 3})
     if not result["fog_km"] or not commutes().claim_alert(commute, leaves):
         return False
