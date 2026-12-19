@@ -25,7 +25,7 @@ test('the strip is dense fog all the way at 06:00, in words as well as colour', 
   await render(<RouteStrip points={at('06:00').points} />);
   expect(screen.getAllByTestId(/^strip-/, { includeHiddenElements: true })).toHaveLength(1);
   expect(screen.getByText('Dense fog')).toBeTruthy();
-  expect(screen.getByText('0 to 151 km, 06:00 to 07:53')).toBeTruthy();
+  expect(screen.getByText('0 to 162 km, 06:00 to 08:12')).toBeTruthy();
   expect(screen.getByText('Lowest visibility 60 m')).toBeTruthy();
 });
 
@@ -33,7 +33,7 @@ test('the strip has no dense fog at 10:00', async () => {
   await render(<RouteStrip points={at('10:00').points} />);
   expect(screen.queryByText(/ense fog/)).toBeNull();
   expect(screen.getAllByText('Clear').length).toBeGreaterThan(0);
-  expect(screen.getByText('Light fog')).toBeTruthy();
+  expect(screen.getByText('Moderate fog')).toBeTruthy();
 });
 
 test('missing data is shown as no forecast, never as clear', async () => {
@@ -50,11 +50,11 @@ test('a route with no points does not crash', async () => {
 test('moving the slider from 06:00 to 10:00 takes the strip from dense fog to none', async () => {
   await render(<Both />);
   expect(screen.getByText('Leave at 06:00')).toBeTruthy();
-  expect(screen.getByText('151 km in dense fog')).toBeTruthy();
+  expect(screen.getByText('162 km in dense fog')).toBeTruthy();
   const slider = screen.getByTestId('departure-slider');
   await fireEvent(slider, 'valueChange', 7);
   expect(screen.getByText('Leave at 09:00')).toBeTruthy();
-  expect(screen.getByText('151 km in dense fog')).toBeTruthy();
+  expect(screen.getByText('150 km in dense fog')).toBeTruthy();
   await fireEvent(slider, 'valueChange', 9);
   expect(screen.getByText('Leave at 10:00')).toBeTruthy();
   expect(screen.getByText('0 km in dense fog')).toBeTruthy();

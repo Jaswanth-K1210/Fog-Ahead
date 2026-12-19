@@ -3,6 +3,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import ahead
 import pytest
 from hypothesis import given, strategies as st
 
@@ -275,13 +276,15 @@ def test_replay_story():
     assert r["best_leave"]["depart"][11:16] == "10:00" and later_minutes(r) == 240
 
 
-def test_replay_agrees_with_the_shared_fixture():
-    fixture = json.loads((ROOT / "packages/shared/fixtures/replay-2025-12-30.json").read_text())
-    ours = replay()
-    assert len(ours["options"]) == len(fixture["options"])
-    for a, b in zip(ours["options"], fixture["options"]):
-        assert a.keys() == b.keys()
-        assert (a["depart"], a["arrive"], a["unknown_km"]) == (b["depart"], b["arrive"], b["unknown_km"])
-        for p, q in zip(a["points"], b["points"], strict=True):
-            assert p.keys() == q.keys()
-            assert (p["eta"], p["visibility_m"], p["band"], round(p["km"])) == (q["eta"], q["visibility_m"], q["band"], q["km"])
+def test_replay_agrees_with_the_prototype():
+    """prototype/ahead.py is an independent version of the same rules, on straight lines between the checkpoints."""
+    ours = replay()["options"]
+    theirs = [m for _, m in ahead.best_leave(6 * 60, 11 * 60)]
+    assert len(ours) == len(theirs)
+    for option, leave in zip(ours, theirs):
+        ride = ahead.ride(leave)
+        midnight = datetime(2025, 12, 30, tzinfo=IST)
+        for p, (_, km, minute, visibility) in zip(option["points"], ride, strict=True):
+            eta = (midnight + timedelta(seconds=int(minute * 60))).isoformat()
+            name = ahead.band(visibility).removesuffix(" fog").replace(" ", "_")
+            assert (p["eta"], p["visibility_m"], p["band"], round(p["km"])) == (eta, visibility, name, km)

@@ -33,12 +33,13 @@ test('the replay shows its label, the best time and what it costs', async () => 
     from: 'Greater Noida', to: 'Agra', mode: 'car', replay_date: '2025-12-30', depart: '2025-12-30T06:00:00+05:30', window_hours: 5,
   });
   expect(screen.getByText('Replay of an archived forecast, 30 Dec 2025')).toBeTruthy();
-  expect(screen.getByText('You arrive at 11:53, 4 hours later than leaving at 06:00.')).toBeTruthy();
-  expect(screen.getByText(/Open-Meteo historical forecast API.*not known/)).toBeTruthy();
-  expect(screen.getByText(/Approximate, not the real road/)).toBeTruthy();
+  expect(screen.getByText('You arrive at 12:12, 4 hours later than leaving at 06:00.')).toBeTruthy();
+  expect(screen.getByText(/Open-Meteo historical forecast API.*Fetched 19 Dec 2026/)).toBeTruthy();
+  expect(screen.getByText(/OpenStreetMap via OSRM/)).toBeTruthy();
+  expect(screen.queryByText(/Approximate, not the real road/)).toBeNull();
   expect(screen.queryByText(/safe/i)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Show the 10:00 trip' }));
-  expect(screen.getByText('Leaving at 10:00, arriving at 11:53')).toBeTruthy();
+  expect(screen.getByText('Leaving at 10:00, arriving at 12:12')).toBeTruthy();
   expect(screen.queryByText('Cold while riding')).toBeNull();
 });
 
@@ -46,7 +47,7 @@ test('a two-wheeler gets the coldest point, or a plain "no forecast"', async () 
   const points = replayFixture.points.map((p, i) => ({ ...p, temp_c: 7.6, feels_like_c: i === 2 ? 2.5 : 4 }));
   const options = [{ ...replayFixture.options[0]!, points }, replayFixture.options[8]!];
   await open({ ...replayFixture, mode: 'two_wheeler', options }, { ...EXAMPLE, mode: 'two_wheeler' });
-  expect(screen.getByText('Feels like 2.5 °C at the coldest point, 59 km in at 06:44. The air is 7.6 °C.')).toBeTruthy();
+  expect(screen.getByText('Feels like 2.5 °C at the coldest point, 10 km in at 06:11. The air is 7.6 °C.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Leave later' }));
   expect(screen.getByText('No forecast for temperature and wind on this trip.')).toBeTruthy();
 });
@@ -61,7 +62,7 @@ test('a failed check can be tried again', async () => {
   mockCheck.mockRejectedValueOnce(new Error('x')).mockResolvedValueOnce(replayFixture);
   await renderTrip();
   await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('Leaving at 06:00, arriving at 07:53')).toBeTruthy();
+  expect(await screen.findByText('Leaving at 06:00, arriving at 08:12')).toBeTruthy();
 });
 
 test('a broken link asks for the trip again and calls nothing', async () => {

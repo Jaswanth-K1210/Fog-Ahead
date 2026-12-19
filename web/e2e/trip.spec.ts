@@ -32,22 +32,23 @@ test('moving the replay from 06:00 to 10:00 takes the road from fog to clear', a
   }]);
 
   const slider = page.getByRole('slider');
-  await expect(slider).toHaveAttribute('aria-valuetext', '06:00, 151 km in dense fog');
-  await expect(stretches(page)).toHaveText([/Dense fog.*km 0 to 151.*06:00 to 07:53.*60 m/]);
+  await expect(slider).toHaveAttribute('aria-valuetext', '06:00, 162 km in dense fog');
+  await expect(stretches(page)).toHaveText([/Dense fog.*km 0 to 162.*06:00 to 08:12.*60 m/]);
   expect(new Set(await road(page))).toEqual(new Set(['dense']));
 
   await slider.focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
-  await expect(slider).toHaveAttribute('aria-valuetext', '09:00, 151 km in dense fog');
-  expect(new Set(await road(page))).toEqual(new Set(['dense']));
+  await expect(slider).toHaveAttribute('aria-valuetext', '09:00, 150 km in dense fog');
+  // Leaving at 9 does not help: only two short gaps open up.
+  expect((await road(page)).filter((band) => band !== 'dense')).toHaveLength(3);
 
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(slider).toHaveAttribute('aria-valuetext', '10:00, No dense fog expected');
-  await expect(page.getByTestId('summary')).toHaveText('No dense fog expected, arriving at 11:53');
-  // One checkpoint still has 540 m at 10:44, so the middle of the road is light fog.
-  await expect(stretches(page)).toHaveText([/^Clear.*km 0 to 24/, /^Light fog.*km 24 to 98.*540 m/, /^Clear.*km 98 to 151/]);
-  expect(await road(page)).toEqual(['clear', 'light', 'light', 'clear']);
+  await expect(page.getByTestId('summary')).toHaveText('No dense fog expected, arriving at 12:12');
+  // One point still has 440 m, so a short part of the road is moderate fog.
+  await expect(stretches(page)).toHaveText([/^Clear.*km 0 to 65/, /^Moderate fog.*km 65 to 75.*440 m/, /^Clear.*km 75 to 162/]);
+  expect(new Set(await road(page))).toEqual(new Set(['clear', 'moderate']));
 
   await expect(page.getByTestId('advice')).toContainText('Leave at 10:00');
   await expect(page.getByTestId('advice')).toContainText('4 hours later than leaving at 06:00');
@@ -62,7 +63,7 @@ test('a live two-wheeler trip shows feels-like cold, missing data and the foreca
   r.forecast = { source: 'Test source', made_at: '2026-01-05T05:58:00+05:30', replay: false };
   Object.assign(r.options[0], { fog_km: 98, unknown_km: 53 });
   Object.assign(r.options[0].points[0], { temp_c: 7.6, wind_kmh: 4.6, feels_like_c: 2.5 });
-  Object.assign(r.options[0].points[4], { visibility_m: null, band: 'no_forecast' });
+  Object.assign(r.options[0].points.at(-1)!, { visibility_m: null, band: 'no_forecast' });
   const sent = await answer(page, 200, r);
 
   await page.goto('/');

@@ -41,7 +41,7 @@ test('a stretch is as bad as its worse end, and missing data is never clear', ()
 test('the stretches agree with fog_km for every departure of the replay', () => {
   for (const o of replayFixture.options) {
     const km = stretches(o.points).filter((s) => s.band.endsWith('dense')).reduce((sum, s) => sum + s.to.km - s.from.km, 0);
-    expect(km).toBe(o.fog_km);
+    expect(km).toBeCloseTo(o.fog_km, 5);
   }
 });
 
@@ -54,7 +54,7 @@ test('advice covers no best time, the first departure and fog at every time', ()
   const first = replayFixture.options[0];
   expect(advice({ ...replayFixture, best_leave: null }).title).toBe('No best time to leave');
   expect(advice({ ...replayFixture, best_leave: first }).detail).toContain('No later departure with a full forecast has less');
-  expect(advice({ ...replayFixture, best_leave: { ...first, fog_km: 0 } }).detail).toBe('No dense fog expected on the way. You arrive at 07:53.');
+  expect(advice({ ...replayFixture, best_leave: { ...first, fog_km: 0 } }).detail).toBe('No dense fog expected on the way. You arrive at 08:12.');
 });
 
 test('durations, other days and the coldest point', () => {

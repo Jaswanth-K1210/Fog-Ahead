@@ -9,6 +9,8 @@ delete transform['\\.[jt]sx?$'];
 
 module.exports = {
   ...preset,
+  // The first test of a file also loads the app's modules, which took over 5 s on a Windows laptop.
+  testTimeout: 30000,
   // Watchman on this host fails on a missing Homebrew dylib; Jest's node crawler works reliably.
   watchman: false,
   transform,

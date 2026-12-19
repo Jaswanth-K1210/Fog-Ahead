@@ -82,6 +82,10 @@ button[aria-disabled='true'] { opacity: 0.6; cursor: progress; }
 .slider input::-moz-range-track { height: 6px; background: var(--ink); border-radius: 3px; }
 .slider input::-webkit-slider-thumb { appearance: none; width: 30px; height: 30px; margin-top: -12px; background: var(--stone); border: 3px solid var(--ink); border-radius: 50%; }
 .slider input::-moz-range-thumb { box-sizing: border-box; width: 30px; height: 30px; background: var(--stone); border: 3px solid var(--ink); border-radius: 50%; }
+/* The ring goes round the thumb: round the whole slider it would cover the times below. */
+.slider input:focus-visible { outline: none; }
+.slider input:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--sign); outline-offset: 3px; }
+.slider input:focus-visible::-moz-range-thumb { outline: 3px solid var(--sign); outline-offset: 3px; }
 .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 1rem; }
 
 /* The road. Its centre line fades out as the fog thickens, as it does for a driver. */

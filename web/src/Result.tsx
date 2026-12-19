@@ -39,7 +39,7 @@ function Road({ points }: { points: Point[] }) {
       </div>
       <div className="stones">
         {marks.map((p, i) => (
-          <div key={p.km} className={i % 2 && marks.length > 3 ? 'stone wide-only' : 'stone'}
+          <div key={p.km} className={i % 2 && i < marks.length - 1 && marks.length > 3 ? 'stone wide-only' : 'stone'}
             style={{ left: `${(p.km / end) * 100}%` }}>
             <b>{formatKm(p.km)}</b><span>{formatTime(p.eta)}</span>
           </div>

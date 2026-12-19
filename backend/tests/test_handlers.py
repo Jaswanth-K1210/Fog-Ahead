@@ -309,3 +309,20 @@ def test_a_transaction_conflict_is_not_swallowed(monkeypatch):
         raise cancelled
     monkeypatch.setattr(client, "transact_write_items", conflict)
     assert telegram(f"/start {code}")[0] == 500  # so Telegram sends it again
+
+
+def test_a_stopped_clock_turns_the_live_alert_into_a_labelled_replay(monkeypatch, outbox):
+    local.stop_clock(handlers, datetime(2025, 12, 30, 6, 15, tzinfo=IST))  # a Tuesday; the fixture undoes it
+    code = call("POST /commutes", COMMUTE, KEY)[1]["telegram"]["code"]
+    telegram(f"/start {code}")
+    assert handlers.alerts({}, None) == {"due": 1, "sent": 1, "failed": 0}
+    assert "dense fog is expected on 162.2 km" in outbox[-1][1]
+    status, live = call("POST /check", {k: REPLAY[k] for k in ("from", "to", "mode")})
+    assert status == 200 and live["forecast"]["replay"] is True and live["depart"] == "2025-12-30T06:15:00+05:30"
+
+
+def test_the_short_city_trip_has_a_saved_route():
+    trip = {"from": "Noida Sector 18", "to": "Connaught Place", "mode": "two_wheeler", "replay_date": "2025-12-30"}
+    status, r = call("POST /check", trip)
+    assert status == 200 and 10 < r["route"]["km"] < 25
+    assert r["route"]["approximate"] is True  # the timings are a car's

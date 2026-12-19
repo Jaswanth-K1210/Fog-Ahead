@@ -2,7 +2,10 @@
 
 Starts a fake AWS (moto) on 127.0.0.1, creates the table of template.yaml in it, serves the Lambda handlers on
 http://127.0.0.1:8787 and runs the alert job every minute. The data is gone when it stops. Routes come from
-data/routes/, forecasts from Open-Meteo over the internet. Telegram and Bedrock are fakes that print to the log. A phone needs --host 0.0.0.0 and this laptop's address.
+data/routes/, forecasts from Open-Meteo over the internet. Telegram and Bedrock are fakes that print to the log.
+
+--clock 2025-12-30T06:15 stops the clock there and gives every "live" check the archived forecast of that day, so that
+the morning alert can be shown on a day without fog. Its answers say that they are a replay. A phone needs --host 0.0.0.0 and this laptop's address.
 """
 import argparse
 import logging
@@ -17,6 +20,7 @@ import sys
 import threading
 import traceback
 import uuid
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import unquote, urlsplit
 
@@ -30,6 +34,7 @@ def fake_aws():
     """Starts moto and points boto3 at it. Must run before boto3 is imported."""
     if "boto3" in sys.modules:
         raise RuntimeError("boto3 was loaded before the fake AWS was set up")
+    import certifi
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -39,6 +44,8 @@ def fake_aws():
         AWS_ENDPOINT_URL=f"http://127.0.0.1:{port}", AWS_DEFAULT_REGION="us-east-1", AWS_REGION="us-east-1",
         AWS_ACCESS_KEY_ID="local", AWS_SECRET_ACCESS_KEY="local", AWS_EC2_METADATA_DISABLED="true",
         AWS_CONFIG_FILE=os.devnull, AWS_SHARED_CREDENTIALS_FILE=os.devnull,
+        # Windows can keep an expired certificate that Python then trusts first; this list is the one requests uses
+        SSL_CERT_FILE=certifi.where(),
         TABLE_NAME="fogahead-local", TELEGRAM_SECRET_PARAM="/fogahead/telegram-secret", TELEGRAM_BOT="",
     )
     from moto.server import ThreadedMotoServer
@@ -97,6 +104,17 @@ def load_handlers():
     # built here once, because creating boto3 clients from several threads is not safe
     handlers.commutes(), handlers.forecast_provider(True), handlers.forecast_provider(False), handlers.telegram_secret()
     return handlers
+
+
+def stop_clock(handlers, when):
+    """Every check happens at `when`, with the archived forecast of that day."""
+    archive = handlers.forecast_provider(True)
+
+    class Archive:
+        def forecast(self, points, *, replay_date=None):
+            return archive.forecast(points, replay_date=replay_date or when.date())
+    provider = Archive()
+    handlers.now, handlers.forecast_provider = lambda: when, lambda replay: provider
 
 
 def match(routes, method, path):
@@ -174,6 +192,7 @@ def main():
     args = argparse.ArgumentParser(description="FogAhead backend on this laptop, with a fake AWS.")
     args.add_argument("--host", default="127.0.0.1")
     args.add_argument("--port", type=int, default=8787)
+    args.add_argument("--clock", type=datetime.fromisoformat, metavar="2025-12-30T06:15", help="a past time in IST")
     args = args.parse_args()
     sys.stdout.reconfigure(errors="backslashreplace")  # a Windows console may not know Hindi letters
 
@@ -182,6 +201,10 @@ def main():
     try:
         create_resources(os.environ.get("FOGAHEAD_TELEGRAM_SECRET") or secrets.token_urlsafe(24))
         handlers = load_handlers()
+        if args.clock:
+            from fog.rules import IST
+            stop_clock(handlers, args.clock.replace(tzinfo=IST))
+            print(f"REPLAY: the clock stands at {args.clock:%d %B %Y, %H:%M} IST, with the archived forecast of that day.", flush=True)
         server = ThreadingHTTPServer((args.host, args.port), gateway(handlers))
         threading.Thread(target=alert_loop, args=(handlers, stop), daemon=True).start()
         print(f"FogAhead API on http://{args.host}:{server.server_port} (fake AWS at {os.environ['AWS_ENDPOINT_URL']}). "
